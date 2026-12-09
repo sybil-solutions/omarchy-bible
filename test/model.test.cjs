@@ -470,10 +470,10 @@ test("a book says where it sits in the canon", () => {
 
 test("cycling translations skips the ones that do not print the book", () => {
   assert.equal(context.nextTranslationFor("kjv", "jhn", 1), "web");
-  assert.equal(context.nextTranslationFor("kjva", "jhn", 1), "kjv", "APOC has no John");
-  assert.equal(context.nextTranslationFor("kjv", "jhn", -1), "kjva");
+  assert.equal(context.nextTranslationFor("kjva", "jhn", 1), "dra");
+  assert.equal(context.nextTranslationFor("kjv", "jhn", -1), "webc");
   assert.equal(context.nextTranslationFor("kjv", "tob", 1), "kjva");
-  assert.equal(context.nextTranslationFor("kjva", "tob", 1), "kjva", "only one translation carries Tobit");
+  assert.equal(context.nextTranslationFor("kjva", "tob", 1), "dra");
   assert.equal(context.nextTranslationFor("kjva", "1en", 1), "apocrypha");
 });
 
@@ -549,4 +549,37 @@ test("John 3:16 is whole in every translation and search folds Arabic vowel mark
   const lsg = load("lsg");
   const red = context.chapterItems(lsg, "jhn", 3, options);
   assert.ok(JSON.stringify(red).includes("Car Dieu a tant aimé le monde"));
+});
+
+test("Catholic editions carry complete Esther and Daniel under their shared book ids", () => {
+  for (const [id, estherChapters] of [["dra", 16], ["webc", 10]]) {
+    const tr = load(id);
+    assert.equal(tr.books.length, 73);
+    for (const book of ["tob", "jdt", "wis", "sir", "bar", "1ma", "2ma"]) {
+      assert.equal(context.hasBook(tr, book), true);
+    }
+    for (const book of context.CANON) {
+      assert.equal(context.translationCarries(id, book.id), context.hasBook(tr, book.id));
+    }
+    assert.equal(context.chapterCount(tr, "est"), estherChapters);
+    assert.equal(context.chapterCount(tr, "dan"), 14);
+    assert.ok(context.verseData(tr, "dan", 3, 90));
+    assert.ok(context.verseData(tr, "dan", 13, 1));
+    assert.ok(context.verseData(tr, "dan", 14, 42));
+    assert.equal(context.parseReference("Daniel 14:42", "gen", tr).chapter, 14);
+    assert.equal(context.nextBook(tr, "neh", 1), "tob");
+    assert.equal(context.nextBook(tr, "jdt", 1), "est");
+    assert.ok(context.verseData(tr, "est", estherChapters, id === "dra" ? 24 : 14));
+  }
+});
+
+test("speaker headings return whenever the dialogue changes speaker", () => {
+  const tr = load("webc");
+  const speakers = context.chapterVerses(tr, "sng", 1)
+    .flatMap((verse) => verse[3].filter((mark) => mark[1] === 8).map((mark) => mark[3]));
+  assert.equal(speakers.length, 7);
+  for (const rows of [context.chapterItems(tr, "sng", 1, options),
+                      context.chapterFlow(tr, "sng", 1, options).blocks]) {
+    assert.deepEqual(plain(rows.filter((row) => row.type === "heading").map((row) => row.text)), plain(speakers));
+  }
 });

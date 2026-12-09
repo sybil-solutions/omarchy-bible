@@ -166,6 +166,8 @@ var TRANSLATIONS = [
   { id: "lut1912", abbrev: "LUT1912", name: "Lutherbibel 1912", english: "Luther Bible 1912", language: "de" },
   { id: "ubg", abbrev: "UBG", name: "Uwspółcześniona Biblia Gdańska", english: "Updated Gdańsk Bible", language: "pl" },
   { id: "kjva", abbrev: "KJVA", name: "King James Version + Apocrypha", extended: true },
+  { id: "dra", abbrev: "DRA", name: "Douay–Rheims 1899 American Edition", extended: true },
+  { id: "webc", abbrev: "WEB-C", name: "World English Bible Catholic Edition", extended: true },
   { id: "apocrypha", abbrev: "APOC", name: "Apocrypha & Pseudepigrapha", extended: true },
   { id: "gnostic", abbrev: "GNOS", name: "Gnostic Gospels", extended: true }
 ];
@@ -379,6 +381,7 @@ function translationFor(translationId, id) {
 // A translation file is only in memory once it has been read. This answers
 // from the small static table below, so navigation can say "open this in KJVA"
 // before KJVA has been loaded.
+var CATHOLIC_EXTRAS = ["tob", "jdt", "wis", "sir", "bar", "1ma", "2ma"];
 var BOOKS_IN = {
   kjva: ["1es", "2es", "tob", "jdt", "estg", "wis", "sir", "bar", "s3y", "sus", "bel", "man", "1ma", "2ma"],
   apocrypha: ["3ma", "4ma", "lje", "ps151", "1en", "jub"],
@@ -392,6 +395,7 @@ function hasBookLoaded(translationId, id) {
     meta.group !== "Gnostic Gospels";
   if (translationId === "apocrypha") return (BOOKS_IN.apocrypha || []).indexOf(id) >= 0;
   if (translationId === "gnostic") return (BOOKS_IN.gnostic || []).indexOf(id) >= 0;
+  if (translationId === "dra" || translationId === "webc") return core || CATHOLIC_EXTRAS.indexOf(id) >= 0;
   if (translationId === "kjva") return core || (BOOKS_IN.kjva || []).indexOf(id) >= 0;
   return core;
 }
@@ -692,7 +696,7 @@ function chapterItems(translation, id, chapter, opts) {
       var payload = String(mark[3] || "").trim();
       if (!payload) continue;
       var key = mark[1] + "|" + payload;
-      if (seen[key]) continue;
+      if (mark[1] !== 8 && seen[key]) continue;
       seen[key] = true;
       items.push({ type: "heading", text: payload, level: mark[1] === 7 ? (mark[2] || 1) : (mark[1] === 8 ? 3 : 2) });
     }
@@ -1284,7 +1288,7 @@ function chapterFlow(translation, id, chapter, opts) {
           var payload = String(mark[3] || "").trim();
           if (!payload) continue;
           var key = mark[1] + "|" + payload;
-          if (seen[key]) continue;
+          if (mark[1] !== 8 && seen[key]) continue;
           seen[key] = true;
           blocks.push({ type: "heading", level: mark[1] === 7 ? (mark[2] || 1) : (mark[1] === 8 ? 3 : 2), text: payload });
           cur = null;

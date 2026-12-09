@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Bible",
   "short_name": "Bible",
-  "description": "A quiet Bible reader: twenty-two translations in thirteen languages, the wider canon, and a verse each day. It works offline, and what you read, mark and write stays on your device.",
+  "description": "A quiet Bible reader: twenty-four translations in thirteen languages, the wider canon, and a verse each day. It works offline, and what you read, mark and write stays on your device.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",
