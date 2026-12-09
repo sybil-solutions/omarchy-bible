@@ -145,6 +145,28 @@ svg { display: block; flex: none; }
 .v .t font { color: var(--christ); }
 .v .t i { font-style: italic; }
 .v.q1 .t { padding-inline-start: 0.6em; } .v.q2 .t { padding-inline-start: 1.6em; } .v.q3 .t { padding-inline-start: 2.6em; }
+.chapter.no-nums .heading, .chapter.paragraphs .heading { padding-inline-start: 0; }
+.chapter.no-nums .foot, .chapter.paragraphs .foot,
+.chapter.no-nums .colophon, .chapter.paragraphs .colophon { margin-inline-start: 0; }
+.chapter.no-head { padding-top: 14px; }
+.prose-p { font-family: var(--scr-font); font-size: calc(var(--fs) * var(--scr-scale)); line-height: var(--scr-lh); color: var(--scr); margin: 0 0 0.25em; text-wrap: pretty; overflow-wrap: break-word; }
+.prose-p.indent { text-indent: 1.35em; }
+.prose-p.stanza, .q-line.stanza { margin-top: 0.85em; }
+.prose-p.after-q, .q-line.after-p { margin-top: 0.85em; }
+.q-line { font-family: var(--scr-font); font-size: calc(var(--fs) * var(--scr-scale)); line-height: var(--scr-lh); color: var(--scr); text-wrap: pretty; overflow-wrap: break-word; }
+.q-line.q1 { padding-inline-start: 1.5em; text-indent: -1.5em; }
+.q-line.q2 { padding-inline-start: 2.5em; text-indent: -1.5em; }
+.q-line.q3 { padding-inline-start: 3.5em; text-indent: -1.5em; }
+.q-line.right { text-align: end; }
+.q-line.center { text-align: center; }
+.v.inline { display: inline; width: auto; margin: 0; padding: 2px 1px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.v.inline.on .hl { text-decoration: underline; text-underline-offset: 3px; }
+.v.inline font { color: var(--christ); }
+.v.inline i { font-style: italic; }
+.vn { font-family: var(--mono); font-size: 0.62em; color: var(--faint); vertical-align: super; line-height: 0; margin-inline-end: 0.25em; user-select: none; }
+.vm { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 4px; vertical-align: middle; color: var(--accent); }
+.vm svg { width: 10px; height: 10px; }
+.vm b { display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--soft); }
 .hl { color: var(--ink); -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 3px 2px; margin: 0 -2px; border-radius: 3px; }
 .hl1 { background: color-mix(in srgb, var(--bg), #e5c07b var(--hlmix)); } .hl2 { background: color-mix(in srgb, var(--bg), #98c379 var(--hlmix)); }
 .hl3 { background: color-mix(in srgb, var(--bg), #61afef var(--hlmix)); } .hl4 { background: color-mix(in srgb, var(--bg), #c678dd var(--hlmix)); }
@@ -524,12 +546,18 @@ html.desk #reader { position: fixed; top: calc(var(--head) + var(--top) + 1px); 
 html.desk .v .n { width: var(--num, 25px); font-family: var(--serif); font-size: calc(var(--fs) * var(--scr-scale) * 0.72); line-height: var(--line); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 html.desk .v .n i { top: calc(var(--line) - 2px); }
 html.desk .v .t { line-height: var(--line); }
+html.desk .prose-p, html.desk .q-line { line-height: var(--line); }
 html.desk .v:hover:not(.on) { background: var(--wash); }
 html.desk .v.at:not(.on) { background: var(--wash); box-shadow: inset 2px 0 0 var(--accent); }
 html.desk [dir="rtl"] .v.at:not(.on) { box-shadow: inset -2px 0 0 var(--accent); }
+html.desk .v.inline.at:not(.on) { box-shadow: none; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 html.desk .heading, html.desk .heading.l3 { line-height: var(--line); padding-inline-start: calc(var(--num, 25px) + 10px); }
 html.desk .colophon { margin: 12px 0 0; margin-inline-start: calc(var(--num, 25px) + 10px); line-height: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.desk .opener { align-items: flex-start; justify-content: flex-end; min-height: var(--line); padding: 0 0 10px; padding-inline-start: calc(var(--num, 25px) + 10px); }
+html.desk .chapter.no-nums .heading, html.desk .chapter.paragraphs .heading,
+html.desk .chapter.no-nums .opener, html.desk .chapter.paragraphs .opener { padding-inline-start: 0; }
+html.desk .chapter.no-nums .colophon, html.desk .chapter.paragraphs .colophon { margin-inline-start: 0; }
+html.desk .chapter.no-head { padding-top: 0; }
 html.desk .opener .eyebrow { font-size: 10.5px; line-height: 14px; letter-spacing: 0.16em; }
 html.desk .opener .name { font-size: 40px; line-height: 46px; margin-top: 10px; text-align: start; }
 html.desk .opener .rule { width: 46px; margin-top: 12px; }

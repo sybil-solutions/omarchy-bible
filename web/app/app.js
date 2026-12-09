@@ -309,7 +309,7 @@ function drawBar() {
     icon(rtl ? "left" : "right", 18) + "</button></div>";
 }
 
-function verseRow(item, selected) {
+function verseRow(item, selected, showNumbers) {
   const key = M.verseKey(view.book, view.chapter, item.number);
   const colour = state.highlights[key];
   const marks = (state.bookmarks[key] ? icon("bookmark", 10, 2.4) : "") + (state.notes[key] ? "<b></b>" : "");
@@ -317,45 +317,116 @@ function verseRow(item, selected) {
   // the next one, which the rows already keep.
   const html = item.html.replace(/(?:<br\/>|&nbsp;)+$/, "") || "&nbsp;";
   const label = item.end && item.end !== item.number ? item.number + "–" + item.end : item.number;
+  const body = (colour ? '<span class="hl hl' + colour + '">' + html + "</span>" : html) +
+    (!showNumbers && marks ? '<span class="vm">' + marks + "</span>" : "");
+  const numCol = showNumbers ? '<span class="n">' + label + (marks ? "<i>" + marks + "</i>" : "") + "</span>" : "";
   return '<div class="v' + (selected.indexOf(item.number) >= 0 ? " on" : "") + (item.poetry ? " q" + Math.min(3, item.poetry) : "") +
-    '" role="button" tabindex="0" data-v="' + item.number + '"><span class="n">' + label + (marks ? "<i>" + marks + "</i>" : "") + '</span><span class="t">' +
-    (colour ? '<span class="hl hl' + colour + '">' + html + "</span>" : html) + "</span></div>";
+    '" role="button" tabindex="0" data-v="' + item.number + '">' + numCol + '<span class="t">' + body + "</span></div>";
+}
+
+function inlineVerse(run, selected, showNumbers) {
+  const key = M.verseKey(view.book, view.chapter, run.verse);
+  const colour = state.highlights[key];
+  const marks = run.last ? ((state.bookmarks[key] ? icon("bookmark", 10, 2.4) : "") + (state.notes[key] ? "<b></b>" : "")) : "";
+  const label = run.end && run.end !== run.verse ? run.verse + "–" + run.end : run.verse;
+  const num = showNumbers && run.lead ? '<sup class="vn">' + label + "</sup>" : "";
+  const body = colour ? '<span class="hl hl' + colour + '">' + run.html + "</span>" : run.html;
+  const markHtml = marks ? '<span class="vm">' + marks + "</span>" : "";
+  return '<span class="v inline' + (selected.indexOf(run.verse) >= 0 ? " on" : "") + '" role="button" tabindex="0" data-v="' + run.verse + '">' +
+    num + body + markHtml + "</span>";
 }
 
 export function drawChapter() {
   const tr = view.tr, book = view.book, chapter = view.chapter, lang = langOf(view.tid);
-  const items = M.chapterItems(tr, book, chapter, { redLetters: !!state.redLetters, red: "#b2221c", plain: isPlain(lang), rtl: M.isRtl(view.tid) });
+  const opts = { redLetters: !!state.redLetters, red: "#b2221c", plain: isPlain(lang), rtl: M.isRtl(view.tid) };
+  const paragraphs = state.paragraphs === true;
+  const showNumbers = state.verseNumbers !== false;
+  const showHeadings = state.headings !== false;
+  const showChapterHead = state.chapterHead !== false;
+  const items = M.chapterItems(tr, book, chapter, opts);
   view.items = items;
   const selected = selection();
   const entry = M.bookEntry(tr, book);
   const desk = paged(), single = M.chapterCount(tr, book) === 1;
-  let html = '<div class="opener">';
+  const firstCh = chapter === M.firstChapter(tr, book);
+  let html = "";
   if (desk) {
     // The plugin's opener: a book's first chapter prints its title, and every
-    // chapter of a longer book is headed with its number. English says
-    // "Chapter 3"; another language heads it with the book's own name.
-    html = '<div class="opener' + (chapter === M.firstChapter(tr, book) ? " first" : "") + '">';
-    if (chapter === M.firstChapter(tr, book)) html += '<div class="eyebrow">' + esc(M.bookContext(book).label) + '</div><div class="name">' + esc(M.bookName(tr, book)) + '</div><div class="rule"></div>';
-    if (!single) html += '<div class="chead">' + esc(lang === "en" ? (book === "psa" ? "Psalm " : "Chapter ") + chapter : M.chapterLabel(tr, book, chapter)) + "</div>";
-    html += (entry && entry.source && chapter === entry.first ? '<div class="source">' + esc(entry.source) + "</div>" : "") + "</div>";
-  } else if (single) {
-    html += '<div class="book">' + esc(M.bookContext(book).group) + '</div><div class="name">' + esc(M.bookName(tr, book)) + "</div>";
-  } else {
-    html += '<div class="book">' + esc(M.bookName(tr, book)) + '</div><div class="num">' + chapter + "</div>";
+    // chapter of a longer book is headed with its number unless hidden.
+    if (firstCh || showChapterHead) {
+      html = '<div class="opener' + (firstCh ? " first" : "") + '">';
+      if (firstCh) html += '<div class="eyebrow">' + esc(M.bookContext(book).label) + '</div><div class="name">' + esc(M.bookName(tr, book)) + '</div><div class="rule"></div>';
+      if (showChapterHead && !single) html += '<div class="chead">' + esc(lang === "en" ? (book === "psa" ? "Psalm " : "Chapter ") + chapter : M.chapterLabel(tr, book, chapter)) + "</div>";
+      html += (entry && entry.source && chapter === entry.first ? '<div class="source">' + esc(entry.source) + "</div>" : "") + "</div>";
+    }
+  } else if (showChapterHead) {
+    html += '<div class="opener">';
+    if (single) {
+      html += '<div class="book">' + esc(M.bookContext(book).group) + '</div><div class="name">' + esc(M.bookName(tr, book)) + "</div>";
+    } else {
+      html += '<div class="book">' + esc(M.bookName(tr, book)) + '</div><div class="num">' + chapter + "</div>";
+    }
+    html += '<div class="rule"></div>' + (entry && entry.source && chapter === entry.first ? '<div class="source">' + esc(entry.source) + "</div>" : "") + "</div>";
+  } else if (single || firstCh) {
+    html += '<div class="opener"><div class="book">' + esc(M.bookContext(book).label || M.bookContext(book).group) +
+      '</div><div class="name">' + esc(M.bookName(tr, book)) + '</div><div class="rule"></div>' +
+      (entry && entry.source ? '<div class="source">' + esc(entry.source) + "</div>" : "") + "</div>";
   }
-  if (!desk) html += '<div class="rule"></div>' + (entry && entry.source && chapter === entry.first ? '<div class="source">' + esc(entry.source) + "</div>" : "") + "</div>";
   let verses = 0;
-  for (const item of items) {
-    if (item.type === "heading") html += '<div class="heading l' + item.level + '">' + esc(item.text) + "</div>";
-    else { html += verseRow(item, selected); verses++; }
+  if (paragraphs) {
+    const flow = M.chapterFlow(tr, book, chapter, opts);
+    const distinctProseGaps = M.hasDistinctProseGaps(flow.blocks);
+    let prev = null;
+    for (const block of flow.blocks) {
+      if (block.type === "heading") {
+        if (!showHeadings && !block.canonical) continue;
+        html += '<div class="heading l' + block.level + '">' + esc(block.text) + "</div>";
+        prev = block;
+        continue;
+      }
+      if (block.type === "p") {
+        const proseGap = distinctProseGaps && block.gap;
+        const cls = "prose-p" +
+          (prev && prev.type === "p" && !proseGap ? " indent" : "") +
+          (proseGap ? " stanza" : "") +
+          (prev && prev.type !== "p" && prev.type !== "heading" ? " after-q" : "");
+        const runs = block.runs.map((run) => {
+          if (run.lead) verses++;
+          return inlineVerse(run, selected, showNumbers);
+        });
+        html += '<p class="' + cls + '">' + runs.join(" ") + "</p>";
+        prev = block;
+        continue;
+      }
+      for (let r = 0; r < block.runs.length; r++) {
+        const run = block.runs[r];
+        if (run.lead) verses++;
+        const cls = "q-line" +
+          (block.type === "q" ? " q" + Math.min(3, Math.max(1, block.level || 1)) : "") +
+          (block.type === "r" ? " right" : "") +
+          (block.type === "c" ? " center" : "") +
+          (r === 0 && block.gap ? " stanza" : "") +
+          (r === 0 && prev && prev.type === "p" ? " after-p" : "");
+        html += '<div class="' + cls + '"' + (run.lead ? "" : ' data-cont=""') + ">" + inlineVerse(run, selected, showNumbers) + "</div>";
+        prev = block;
+      }
+    }
+  } else {
+    for (const item of items) {
+      if (item.type === "heading") {
+        if (!showHeadings && !item.canonical) continue;
+        html += '<div class="heading l' + item.level + '">' + esc(item.text) + "</div>";
+      } else { html += verseRow(item, selected, showNumbers); verses++; }
+    }
   }
   if (!verses) html += '<div class="empty">This chapter has no text in ' + esc(M.translationAbbrev(view.tid)) + ".</div>";
   const prev = neighbour(-1), next = neighbour(1), rtl = M.isRtl(view.tid);
+  const chCls = "chapter" + (paragraphs ? " paragraphs" : "") + (!showNumbers ? " no-nums" : "") + (!showChapterHead && !single && !firstCh ? " no-head" : "");
   if (desk) {
     html += '<div class="colophon" dir="ltr">' + esc(tr.name) + " · " + esc(tr.license || "") + "</div>";
     const landing = view.landing, resume = view.resume;
     view.landing = ""; view.resume = 0;
-    pager.set(reader, html, { key: book + ":" + chapter, landing: landing, verse: view.verse || selection()[0] || resume || 0, rtl: rtl,
+    pager.set(reader, html, { key: book + ":" + chapter, chapterClass: chCls, landing: landing, verse: view.verse || selection()[0] || resume || 0, rtl: rtl,
       held: () => selection()[0] || view.verse || 0, ends: () => [!!neighbour(-1), !!neighbour(1)], shown: keepPage });
     return;
   }
@@ -363,7 +434,7 @@ export function drawChapter() {
   html += '<div class="foot"><button type="button" data-step="-1"' + (prev ? "" : " hidden") + ">" + icon(rtl ? "right" : "left", 15) + " " + esc(stepLabel(prev, true)) + "</button><span></span>" +
     '<button type="button" data-step="1"' + (next ? "" : " hidden") + ">" + esc(stepLabel(next, true)) + " " + icon(rtl ? "left" : "right", 15) + "</button></div>";
   html += '<div class="colophon" dir="ltr">' + esc(tr.name) + " · " + esc(tr.license || "") + "</div>";
-  reader.innerHTML = '<div class="chapter">' + html + "</div>";
+  reader.innerHTML = '<div class="' + chCls + '">' + html + "</div>";
 }
 
 // The verse the showing page opens with, kept so the chapter opens there again.
@@ -675,6 +746,9 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "ArrowRight") step(rtl);
     else if (event.key === "ArrowLeft") step(-rtl);
     else if (event.key === "/") { event.preventDefault(); openSheet("search"); }
+    else if (event.key === "m") toggleReadersMode();
+    else if (event.key === "p") toggleParagraphs();
+    else if (event.key === "v") toggleVerseNumbers();
     return;
   }
   if (event.defaultPrevented || !view.tr) return;
@@ -705,6 +779,9 @@ document.addEventListener("keydown", (event) => {
   else if (key === "L") openSheet("languages");
   else if (key === "+" || key === "=") resize(1);
   else if (key === "-" || key === "_") resize(-1);
+  else if (key === "m") toggleReadersMode();
+  else if (key === "p") toggleParagraphs();
+  else if (key === "v") toggleVerseNumbers();
   else if (key === "r") { state.redLetters = !state.redLetters; save(); refreshChapter(); toast(state.redLetters ? "Words of Christ in red" : "Words of Christ in black"); }
   else if (key >= "0" && key <= "6") used = act('[data-colour="' + key + '"]');
   else if (key === "b") used = act('[data-act="bookmark"]');
@@ -714,6 +791,24 @@ document.addEventListener("keydown", (event) => {
   else used = false;
   if (used) event.preventDefault();
 });
+
+function toggleReadersMode() {
+  const on = !M.isReadersMode(state);
+  Object.assign(state, on
+    ? { paragraphs: true, verseNumbers: false, headings: false, chapterHead: false }
+    : { paragraphs: false, verseNumbers: true, headings: true, chapterHead: true });
+  save(); refreshChapter(); toast(on ? "Reader's mode" : "Standard layout");
+}
+
+function toggleParagraphs() {
+  state.paragraphs = !state.paragraphs;
+  save(); refreshChapter(); toast(state.paragraphs ? "Paragraphs" : "Verse by verse");
+}
+
+function toggleVerseNumbers() {
+  state.verseNumbers = state.verseNumbers === false;
+  save(); refreshChapter(); toast(state.verseNumbers ? "Verse numbers shown" : "Verse numbers hidden");
+}
 
 function resize(delta) {
   const at = SIZES.indexOf(Number(state.fontSize)), next = M.clamp((at < 0 ? 2 : at) + delta, 0, SIZES.length - 1);
@@ -786,13 +881,39 @@ onMode((desk) => {
   }
 });
 
-// Red letters, a new highlight or a new size: the same chapter, drawn again in place.
+// Red letters, a new highlight or a layout switch: redraw in place while
+// keeping the reader on the same visible verse segment.
 export function refreshChapter() {
   if (!view.tr) return;
   if (paged()) { drawChapter(); applySelection(); return; }
   const y = window.scrollY;
+  let anchor = 0, anchorOccur = 0, anchorTop = 0;
+  if (y > 0) {
+    const headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+    const seen = {};
+    for (const node of $$(".v[data-v]", reader)) {
+      const v = +node.dataset.v;
+      const occur = seen[v] || 0;
+      seen[v] = occur + 1;
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom > headerBottom + 4) {
+        anchor = v;
+        anchorOccur = occur;
+        anchorTop = rect.top;
+        break;
+      }
+    }
+  }
   drawChapter();
   applySelection();
+  if (anchor > 0) {
+    const matches = $$('.v[data-v="' + anchor + '"]', reader);
+    const target = matches[Math.min(anchorOccur, matches.length - 1)];
+    if (target) {
+      window.scrollTo(0, Math.max(0, window.scrollY + target.getBoundingClientRect().top - anchorTop));
+      return;
+    }
+  }
   window.scrollTo(0, y);
 }
 // Colours and sizes are CSS variables; only pages have to be set again.

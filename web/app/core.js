@@ -23,7 +23,9 @@ function write(key, value) {
 export const SIZES = [15, 16.5, 18, 20, 22.5];
 export const state = read("bible.state", {
   version: 2, translation: "kjv", home: "", last: { book: "jhn", chapter: 3, verse: 0 },
-  highlights: {}, bookmarks: {}, notes: {}, redLetters: false, fontSize: 18, tracking: true, recent: [], searches: []
+  highlights: {}, bookmarks: {}, notes: {}, redLetters: false,
+  paragraphs: false, verseNumbers: true, headings: true, chapterHead: true,
+  fontSize: 18, tracking: true, recent: [], searches: []
 });
 if (!state.home) state.home = state.translation;
 for (const key of ["highlights", "bookmarks", "notes"]) if (!state[key] || typeof state[key] !== "object") state[key] = {};

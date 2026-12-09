@@ -550,3 +550,127 @@ test("John 3:16 is whole in every translation and search folds Arabic vowel mark
   const red = context.chapterItems(lsg, "jhn", 3, options);
   assert.ok(JSON.stringify(red).includes("Car Dieu a tant aimé le monde"));
 });
+
+test("paragraph mode flows prose into indented paragraphs with optional verse numbers", () => {
+  const bsb = load("bsb");
+  const flow = context.chapterFlow(bsb, "jhn", 3, options);
+  // Reader's mode: paragraphs on, verse numbers off, headings off, no chapter head.
+  const reader = context.flowHtml(flow, flowStyle({
+    paragraphs: true, verseNumbers: false, headings: false, chapterHead: "",
+    selectedVerse: 16, selection: "#222222"
+  }));
+  assert.equal(reader.verses.length, 36);
+  assert.ok(reader.blocks.length < 36, "prose verses merge into fewer paragraph blocks");
+  assert.ok(reader.blocks.every((block) => block.breakable === true));
+  assert.equal(reader.html.split(context.MARK_VERSE).length - 1, 36);
+  assert.ok(!reader.html.includes("<sup>"), "no inline verse numbers when verseNumbers is false");
+  assert.ok(!reader.html.includes("<img "), "no hung gutter spacers in paragraph mode");
+  // First paragraph has no first-line indent; following prose paragraph is indented.
+  assert.match(reader.html, /^<p style="margin:0;line-height:32px;/);
+  assert.match(reader.html, /text-indent:22px;/);
+  // Selected verse is washed inline rather than highlighting the whole paragraph.
+  assert.match(reader.html, /<span style="background-color:#222222;">For God so loved the world/);
+
+  // A highlighted verse keeps its highlight color while selected (with underline).
+  const highlightedSelected = context.flowHtml(flow, flowStyle({
+    paragraphs: true, verseNumbers: false,
+    highlights: { 16: "#334411" }, selectedVerse: 16, selection: "#222222"
+  }));
+  assert.match(highlightedSelected.html, /<span style="background-color:#334411;text-decoration:underline;">For God so loved the world/);
+
+  // Paragraphs with verse numbers enabled emit subtle superscripts.
+  const numbered = context.flowHtml(flow, flowStyle({ paragraphs: true, verseNumbers: true }));
+  assert.match(numbered.html, /<sup>16<\/sup>/);
+  assert.ok(!numbered.html.includes("<img "), "inline numbers need no gutter spacers");
+});
+
+test("prose section breaks are preserved in WEB while BSB keeps indented paragraphs", () => {
+  const web = load("web");
+  const bsb = load("bsb");
+  const ezr4 = context.chapterFlow(web, "ezr", 4, options);
+  assert.equal(context.hasDistinctProseGaps(ezr4.blocks), true);
+  const webPage = context.flowHtml(ezr4, flowStyle({ paragraphs: true, verseNumbers: false }));
+  // Ezra 4:11's letter opens after a deliberate blank-line prose break (stanza = 19px, no indent).
+  assert.match(webPage.html, /margin-top:19px;line-height:32px;-qt-line-height-type:fixed;">⁣⁢To King Artaxerxes/);
+
+  const jhn3 = context.chapterFlow(bsb, "jhn", 3, options);
+  assert.equal(context.hasDistinctProseGaps(jhn3.blocks), false);
+
+  // WEB Job 32 has only one prose-to-prose break (verse 6, Elihu speaking),
+  // using a standard paragraph mark (not BSB's flush-gap pattern), so it stays distinct.
+  const job32 = context.chapterFlow(web, "job", 32, options);
+  assert.equal(context.hasDistinctProseGaps(job32.blocks), true);
+  const jobPage = context.flowHtml(job32, flowStyle({ paragraphs: true, verseNumbers: false }));
+  assert.match(jobPage.html, /margin-top:19px;line-height:32px;-qt-line-height-type:fixed;">⁣⁢Elihu the son of Barachel/);
+});
+
+test("headings can be hidden while keeping canonical psalm titles across .bbl and USFM", () => {
+  const bsb = load("bsb");
+  const svd = load("svd");
+  const lsg = load("lsg");
+  const gen1 = context.chapterFlow(bsb, "gen", 1, options);
+  const shown = context.flowHtml(gen1, flowStyle({ headings: true }));
+  const hidden = context.flowHtml(gen1, flowStyle({ headings: false }));
+  assert.ok(shown.blocks.some((b) => b.heading), "Genesis 1 in BSB has a section heading");
+  assert.ok(!hidden.blocks.some((b) => b.heading), "section headings are hidden");
+
+  const ps49 = context.chapterFlow(bsb, "psa", 49, options);
+  const psHidden = context.flowHtml(ps49, flowStyle({ headings: false }));
+  assert.ok(psHidden.blocks.some((b) => b.heading), ".bbl canonical psalm superscriptions remain visible");
+
+  // Arabic Van Dyck (USFM \d -> kind 9) keeps its canonical psalm title.
+  const svdPs3 = context.chapterFlow(svd, "psa", 3, options);
+  const svdHidden = context.flowHtml(svdPs3, flowStyle({ headings: false }));
+  assert.ok(svdHidden.blocks.some((b) => b.heading), "USFM canonical psalm superscriptions remain visible");
+
+  // French Louis Segond (USFM \r -> kind 8 level 2) hides editorial cross-references.
+  const lsgGen1 = context.chapterFlow(lsg, "gen", 1, options);
+  const lsgHidden = context.flowHtml(lsgGen1, flowStyle({ headings: false }));
+  assert.ok(!lsgHidden.blocks.some((b) => b.heading), "USFM cross-references are hidden with headings");
+});
+
+test("verse-by-verse mode can hide verse numbers without losing rows", () => {
+  const flow = context.chapterFlow(kjv, "jhn", 3, options);
+  const page = context.flowHtml(flow, flowStyle({ paragraphs: false, verseNumbers: false }));
+  assert.equal(page.blocks.length, 36);
+  assert.ok(!page.html.includes("<img "), "no gutter spacers when verse numbers are hidden");
+  assert.ok(!page.html.includes("margin-left:46px"), "prose aligns flush with no gutter");
+});
+
+test("paginate breaks long paragraphs cleanly with widow/orphan guard and verse spans", () => {
+  const p1 = { margin: 0, heading: false, verse: 1, verses: [1, 2], lead: true, breakable: true };
+  const p2 = { margin: 2, heading: false, verse: 3, verses: [3, 4, 5, 6], lead: true, breakable: true };
+  // Page holds 5 lines (160px at 32px/line). p1 takes 2 lines (64px), p2 takes 6 lines (192px).
+  // 2 lines of p2 fit on page 1 (leaving 4 for page 2), so p2 breaks cleanly across pages.
+  const result = context.paginate([p1, p2], [2, 6], 32, 160);
+  assert.equal(result.pages.length, 2);
+  assert.equal(result.pages[0].first, 0);
+  assert.equal(result.pages[0].last, 1);
+  assert.equal(result.pages[1].first, 1);
+  assert.equal(result.pages[1].last, 1);
+  assert.deepEqual(plain(result.spans[1]), [0, 0]);
+  assert.deepEqual(plain(result.spans[2]), [0, 0]);
+  assert.deepEqual(plain(result.spans[6]), [1, 1]);
+
+  // If only 1 line of p2 would fit on page 1 (4 lines already used out of 5),
+  // p2 moves wholly to page 2 instead of leaving a 1-line orphan.
+  const noOrphan = context.paginate([p1, p2], [4, 4], 32, 160);
+  assert.equal(noOrphan.pages.length, 2);
+  assert.equal(noOrphan.pages[0].last, 0);
+  assert.equal(noOrphan.pages[1].first, 1);
+
+  // If 5 lines of a 6-line paragraph would fit on page 1 (after a 1-line p1 on a 6-line page),
+  // avoid a 1-line widow by splitting 4/2 instead of pushing all 6 lines onto page 2.
+  const widowSplit = context.paginate([p1, p2], [1, 6], 32, 194);
+  assert.equal(widowSplit.pages.length, 2);
+  assert.equal(widowSplit.pages[0].first, 0);
+  assert.equal(widowSplit.pages[0].last, 1);
+  // Page 1 holds p1 (1 line) + 4 lines of p2; page 2 holds the remaining 2 lines of p2.
+  assert.equal(widowSplit.pages[1].bottom - widowSplit.pages[1].top, 64);
+});
+
+test("isReadersMode reflects the four-flag preset", () => {
+  assert.equal(context.isReadersMode({ paragraphs: true, verseNumbers: false, headings: false, chapterHead: false }), true);
+  assert.equal(context.isReadersMode({ paragraphs: true, verseNumbers: true, headings: false, chapterHead: false }), false);
+  assert.equal(context.isReadersMode({ paragraphs: false, verseNumbers: true, headings: true, chapterHead: true }), false);
+});

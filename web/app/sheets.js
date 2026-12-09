@@ -511,7 +511,13 @@ function settingsSheet(body) {
     '<div class="eyebrow">Verse of the day</div>' + row("Open on the verse of the day", "Once, the first time each day", toggle("daily", settings.daily, "Open on the verse of the day"), true) +
     '<div style="margin-top: 4px">' + seg("field", FIELDS, field) + "</div>" +
     '<div class="eyebrow" style="margin: 20px 0 2px">Motion</div>' + row("Reduce motion", "Follows the device. Still background, no page slide.", '<div style="width: 150px; flex: none">' + seg("motion", [["auto", "Auto"], ["on", "On"], ["off", "Off"]], settings.motion) + "</div>", true) +
-    '<div class="eyebrow" style="margin: 10px 0 0">Reading</div>' + row("Words of Christ in red", "", toggle("redLetters", state.redLetters, "Words of Christ in red")) +
+    '<div class="eyebrow" style="margin: 10px 0 0">Reading</div>' +
+    row("Reader's mode", "Paragraphs, no verse numbers or headings", toggle("readers", M.isReadersMode(state), "Reader's mode")) +
+    row("Paragraphs", "Continuous prose with book indents", toggle("paragraphs", state.paragraphs === true, "Paragraphs")) +
+    row("Verse numbers", "", toggle("verseNumbers", state.verseNumbers !== false, "Verse numbers")) +
+    row("Section headings", "", toggle("headings", state.headings !== false, "Section headings")) +
+    row("Chapter heading", "", toggle("chapterHead", state.chapterHead !== false, "Chapter heading")) +
+    row("Words of Christ in red", "", toggle("redLetters", state.redLetters, "Words of Christ in red")) +
     row("Reading activity", reading, toggle("tracking", state.tracking, "Reading activity"), true) +
     installRow(row, value) +
     '<div class="eyebrow" style="margin: 14px 0 0">About</div>' + row("Sources and licences", "Every translation, its licence and its copyright", value(""), false, "data-sheet=\"licences\"") +
@@ -535,7 +541,19 @@ function settingsSheet(body) {
     } else if (flip) {
       const name = flip.dataset.toggle;
       if (name === "daily") { settings.daily = !settings.daily; saveSettings(); }
-      else { state[name] = !state[name]; save(); if (name === "redLetters") refreshChapter(); }
+      else if (name === "readers") {
+        const on = !M.isReadersMode(state);
+        Object.assign(state, on
+          ? { paragraphs: true, verseNumbers: false, headings: false, chapterHead: false }
+          : { paragraphs: false, verseNumbers: true, headings: true, chapterHead: true });
+        save(); refreshChapter();
+      } else {
+        const defaults = { verseNumbers: true, headings: true, chapterHead: true, tracking: true };
+        const current = name in defaults ? state[name] !== false : state[name] === true;
+        state[name] = !current;
+        save();
+        if (name !== "tracking") refreshChapter();
+      }
       redrawLayer();
     }
   };
@@ -575,7 +593,7 @@ const KEYS = [
   ["Pages", [["Space → l PgDn", "Next page, then the next chapter"], ["⇧Space ← h PgUp", "Previous page"], ["Home  End", "First and last page"], ["[  ]", "Previous, next chapter"], ["{  }", "Previous, next book"]]],
   ["Finding", [["c  g", "Library of books"], ["/", "Search, or go to a reference"], ["d", "Verse of the day"], ["t", "Translation"], ["L", "Language"]]],
   ["A verse", [["j k ↓ ↑", "Next, previous verse"], ["1–6  0", "Highlight · clear it"], ["b", "Bookmark"], ["n", "Write a note"], ["y  ↵", "Copy with its reference"], ["i", "Share as a card"]]],
-  ["The page", [["+  −", "Larger, smaller text"], ["r", "Words of Christ in red"], ["?", "These keys"], ["Esc", "Back, then close"]]]
+  ["The page", [["+  −", "Larger, smaller text"], ["m", "Reader's mode (clean prose)"], ["p  v", "Paragraphs · verse numbers"], ["r", "Words of Christ in red"], ["?", "These keys"], ["Esc", "Back, then close"]]]
 ];
 function keysSheet(body) {
   body.innerHTML = title("Keys", "The wheel and the page's edges turn the page too. In a script read right to left, ← is the way on.") + '<div class="pad keys">' +

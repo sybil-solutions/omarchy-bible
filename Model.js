@@ -694,7 +694,12 @@ function chapterItems(translation, id, chapter, opts) {
       var key = mark[1] + "|" + payload;
       if (seen[key]) continue;
       seen[key] = true;
-      items.push({ type: "heading", text: payload, level: mark[1] === 7 ? (mark[2] || 1) : (mark[1] === 8 ? 3 : 2) });
+      items.push({
+        type: "heading",
+        text: payload,
+        level: mark[1] === 7 ? (mark[2] || 1) : (mark[1] === 8 ? 3 : 2),
+        canonical: isCanonicalHeading(mark)
+      });
     }
     var poetry = 0;
     for (var p = 0; p < marks.length; p++) {
@@ -1229,6 +1234,44 @@ function libraryRows(translation, query) {
 // opens its verse and `last` the one that closes it. Text and verse numbers
 // are never changed.
 var MARK_BLOCK = "⁣";
+var MARK_VERSE = "⁢";
+
+function isReadersMode(prefs) {
+  if (!prefs) return false;
+  return prefs.paragraphs === true && prefs.verseNumbers === false &&
+    prefs.headings === false && prefs.chapterHead === false;
+}
+
+// Canonical headings (USFM \d psalm titles encoded as kind 9, and .bbl psalm
+// titles encoded as kind 8 with level 0) are part of Scripture itself, unlike
+// editorial section headings (kind 7) and USFM \r cross-references (kind 8, level 2).
+function isCanonicalHeading(mark) {
+  return mark[1] === 9 || (mark[1] === 8 && mark[2] !== 2);
+}
+
+// Some translations (notably BSB) attach both a blank-line mark and a flush
+// paragraph mark (kind 1) to every prose paragraph rather than only to section
+// breaks. Treat prose `gap` as a real section break unless every prose-to-prose
+// paragraph in the chapter is a gapped flush paragraph.
+function hasDistinctProseGaps(blocks) {
+  var proseAfterProse = 0, gapped = 0, flushGapped = 0, prev = null;
+  for (var i = 0; i < blocks.length; i++) {
+    var b = blocks[i];
+    if (b.type === "p") {
+      if (prev && prev.type === "p") {
+        proseAfterProse++;
+        if (b.gap) {
+          gapped++;
+          if (b.flush) flushGapped++;
+        }
+      }
+      prev = b;
+    } else if (b.type !== "heading") {
+      prev = b;
+    }
+  }
+  return gapped > 0 && !(gapped === proseAfterProse && flushGapped === proseAfterProse);
+}
 
 function styledSlice(text, spans, from, to, opts) {
   if (to <= from) return "";
@@ -1255,8 +1298,8 @@ function styledSlice(text, spans, from, to, opts) {
 function chapterFlow(translation, id, chapter, opts) {
   var verses = chapterVerses(translation, id, chapter);
   var blocks = [], cur = null, gap = false, seen = {};
-  function open(type, level) {
-    cur = { type: type, level: level || 0, gap: gap, runs: [], length: 0 };
+  function open(type, level, flush) {
+    cur = { type: type, level: level || 0, gap: gap, flush: flush === true, runs: [], length: 0 };
     gap = false;
     blocks.push(cur);
     return cur;
@@ -1286,7 +1329,12 @@ function chapterFlow(translation, id, chapter, opts) {
           var key = mark[1] + "|" + payload;
           if (seen[key]) continue;
           seen[key] = true;
-          blocks.push({ type: "heading", level: mark[1] === 7 ? (mark[2] || 1) : (mark[1] === 8 ? 3 : 2), text: payload });
+          blocks.push({
+            type: "heading",
+            level: mark[1] === 7 ? (mark[2] || 1) : (mark[1] === 8 ? 3 : 2),
+            canonical: isCanonicalHeading(mark),
+            text: payload
+          });
           cur = null;
           gap = false;
         } else if (mark[1] >= 0 && mark[1] <= 5) { kind = mark[1]; level = mark[2] || 0; }
@@ -1298,7 +1346,7 @@ function chapterFlow(translation, id, chapter, opts) {
         if (kind >= 0) cur = null;
         continue;
       }
-      if (kind === 0 || kind === 1) open("p", 0);
+      if (kind === 0 || kind === 1) open("p", 0, kind === 1);
       else if (kind === 2 || kind === 5) open("q", Math.max(1, level));
       else if (kind === 3) open("r", 0);
       else if (kind === 4) open("c", 0);
@@ -1348,8 +1396,14 @@ function chapterFlow(translation, id, chapter, opts) {
 // Returns { html, verses, blocks }: the verse numbers in order, and for each
 // block printed { margin, heading, verse, lead }.
 function flowHtml(flow, style) {
-  var line = style.line, gap = style.gap || 0, gutter = style.gutter || 0, indent = style.indent || 0;
+  var paragraphs = style.paragraphs === true;
+  var showNumbers = style.verseNumbers !== false;
+  var showHeadings = style.headings !== false;
+  var line = style.line, gap = style.gap || 0;
+  var gutter = (paragraphs || !showNumbers) ? 0 : (style.gutter || 0);
+  var indent = style.indent || 0;
   var highlights = style.highlights || {}, bookmarks = style.bookmarks || {}, notes = style.notes || {};
+  var selectedVerse = style.selectedVerse || 0, selection = style.selection || "";
   var out = [], printed = [], verseOrder = [];
   var fixed = "line-height:" + line + "px;-qt-line-height-type:fixed;";
   var numberGap = Math.max(4, Math.round(style.numberSize * 0.62));
@@ -1391,9 +1445,22 @@ function flowHtml(flow, style) {
       spacer(Math.max(2, textAt - pad - width));
   }
 
+  function inlineNumber(run) {
+    var marked = bookmarks[run.verse] || notes[run.verse];
+    var size = Math.max(9, Math.round(style.numberSize * 0.85));
+    return '<span style="font-size:' + size + 'px;color:' + (marked ? style.accent : style.number) + ';"><sup>' + numberLabel(run) + "</sup></span>&nbsp;";
+  }
+
   function body(run) {
     var fill = highlights[run.verse];
-    var html = (fill ? '<span style="background-color:' + fill + ';">' : "") + run.html + (fill ? "</span>" : "");
+    var isSelected = paragraphs && selectedVerse && run.verse === selectedVerse;
+    var spanStyle = "";
+    if (fill) {
+      spanStyle = "background-color:" + fill + ";" + (isSelected ? "text-decoration:underline;" : "");
+    } else if (isSelected && selection) {
+      spanStyle = "background-color:" + selection + ";";
+    }
+    var html = (spanStyle ? '<span style="' + spanStyle + '">' : "") + run.html + (spanStyle ? "</span>" : "");
     if (run.last) {
       var marks = (bookmarks[run.verse] ? style.bookmarkGlyph || "" : "") + (notes[run.verse] ? style.noteGlyph || "" : "");
       if (marks) html += '<span style="font-family:\'' + style.iconFont + '\';font-size:' + style.labelSize + 'px;color:' + style.accent + ';">&nbsp;&nbsp;' + marks + "</span>";
@@ -1402,14 +1469,16 @@ function flowHtml(flow, style) {
   }
 
   var blocks = flow.blocks.slice();
+  var distinctProseGaps = paragraphs && hasDistinctProseGaps(blocks);
   if (style.chapterHead) blocks.unshift({ type: "heading", level: 0, text: style.chapterHead });
 
   var prev = null;
   for (var b = 0; b < blocks.length; b++) {
     var block = blocks[b];
     if (block.type === "heading") {
+      if (!showHeadings && block.level !== 0 && !block.canonical) continue;
       var label = esc(block.text);
-      var left = lead + gutter + "px;";
+      var left = gutter > 0 ? lead + gutter + "px;" : "";
       var top = prev && prev.type === "heading" ? Math.round(gap * 0.4) : Math.round(line * 0.9);
       var text;
       if (block.level === 0)
@@ -1426,32 +1495,76 @@ function flowHtml(flow, style) {
     }
 
     var prose = block.type === "p";
+    if (paragraphs && prose) {
+      var proseGap = distinctProseGaps && block.gap;
+      var pMargin;
+      if (prev && prev.type === "heading") pMargin = Math.round(gap * (prev.level === 0 ? 1.2 : 0.6));
+      else if (proseGap) pMargin = stanza;
+      else if (prev && prev.type !== "p") pMargin = Math.round(gap * 1.1);
+      else if (prev) pMargin = Math.round(gap * 0.25);
+      else pMargin = 0;
+      var firstIndent = (prev && prev.type === "p" && !proseGap) ? indent : 0;
+      var pCss = firstIndent > 0 ? "text-indent:" + firstIndent + "px;" : "";
+      var parts = [], pVerses = [];
+      for (var pr = 0; pr < block.runs.length; pr++) {
+        var pRun = block.runs[pr];
+        if (pRun.lead) verseOrder.push(pRun.verse);
+        pVerses.push(pRun.verse);
+        var num = showNumbers && pRun.lead ? inlineNumber(pRun) : "";
+        parts.push((pr > 0 ? " " : "") + MARK_VERSE + num + body(pRun));
+      }
+      printed.push({
+        margin: para(pMargin, pCss, parts.join("")),
+        heading: false,
+        verse: pVerses.length ? pVerses[0] : 0,
+        verses: pVerses,
+        lead: true,
+        breakable: true
+      });
+      prev = block;
+      continue;
+    }
+
     for (var r = 0; r < block.runs.length; r++) {
       var run = block.runs[r];
       var margin;
       if (prev && prev.type === "heading") margin = Math.round(gap * (prev.level === 0 ? 1.2 : 0.6));
-      else if (run.lead) margin = gap + (r === 0 && block.gap ? stanza : (r === 0 && prev && (prev.type === "p") !== prose ? Math.round(gap * 0.5) : 0));
+      else if (paragraphs) {
+        if (r === 0 && block.gap) margin = stanza;
+        else if (r === 0 && prev && prev.type === "p") margin = Math.round(gap * 1.1);
+        else margin = 0;
+      } else if (run.lead) margin = gap + (r === 0 && block.gap ? stanza : (r === 0 && prev && (prev.type === "p") !== prose ? Math.round(gap * 0.5) : 0));
       else margin = block.gap ? stanza : (prose ? Math.round(gap * 0.6) : 0);
 
-      var css, align = "", open = "";
+      var css = "", align = "", open = "";
       if (block.type === "r" || block.type === "c") {
         // A line set right or centred has no edge to hang a number from.
         // "Right" is the far edge: the left one, read right to left.
         align = block.type === "r" ? (rtl ? "left" : "right") : "center";
-        css = lead + gutter + "px;";
-        if (run.lead) open = '<span style="font-size:' + style.numberSize + 'px;color:' + style.number + ';">' + numberLabel(run) + "</span>&nbsp;";
+        css = gutter > 0 ? lead + gutter + "px;" : "";
+        if (showNumbers && run.lead) open = paragraphs ? inlineNumber(run) : '<span style="font-size:' + style.numberSize + 'px;color:' + style.number + ';">' + numberLabel(run) + "</span>&nbsp;";
       } else {
         var x = prose ? 0 : (Math.max(1, block.level) - 1) * indent;
         var turn = prose ? 0 : hang;
-        if (run.lead) {
-          css = lead + (gutter + x + turn) + "px;text-indent:-" + (gutter + x + turn) + "px;";
-          open = hung(run, gutter + x);
+        if (paragraphs) {
+          if (x + turn > 0) css = lead + (x + turn) + "px;" + (turn ? "text-indent:-" + turn + "px;" : "");
+          if (showNumbers && run.lead) open = inlineNumber(run);
+        } else if (showNumbers) {
+          if (run.lead) {
+            css = lead + (gutter + x + turn) + "px;text-indent:-" + (gutter + x + turn) + "px;";
+            open = hung(run, gutter + x);
+          } else {
+            css = lead + (gutter + x + turn) + "px;" + (turn ? "text-indent:-" + turn + "px;" : "");
+          }
         } else {
-          css = lead + (gutter + x + turn) + "px;" + (turn ? "text-indent:-" + turn + "px;" : "");
+          if (x + turn > 0) css = lead + (x + turn) + "px;" + (turn ? "text-indent:-" + turn + "px;" : "");
         }
       }
       if (run.lead) verseOrder.push(run.verse);
-      printed.push({ margin: para(margin, css, open + body(run), align), heading: false, verse: run.verse, lead: run.lead });
+      var prefix = paragraphs ? MARK_VERSE : "";
+      var info = { margin: para(margin, css, prefix + open + body(run), align), heading: false, verse: run.verse, lead: run.lead };
+      if (paragraphs) info.verses = [run.verse];
+      printed.push(info);
       prev = block;
     }
   }
@@ -1477,7 +1590,15 @@ function paginate(blocks, counts, line, capacity, firstCapacity) {
     tops.push(y);
     y += Math.max(1, counts[i] || 1) * line;
     bottoms.push(y);
-    if (blocks[i].verse) {
+    var vs = blocks[i].verses;
+    if (vs && vs.length) {
+      for (var v = 0; v < vs.length; v++) {
+        var vn = vs[v];
+        if (!vn) continue;
+        if (!spans[vn]) spans[vn] = [i, i];
+        else spans[vn][1] = i;
+      }
+    } else if (blocks[i].verse) {
       if (!spans[blocks[i].verse]) spans[blocks[i].verse] = [i, i];
       else spans[blocks[i].verse][1] = i;
     }
@@ -1499,7 +1620,16 @@ function paginate(blocks, counts, line, capacity, firstCapacity) {
   }
   for (var u = 0; u < units.length; u++) {
     var first = units[u][0], last = units[u][1];
-    if (page && bottoms[last] - page.top > room) close();
+    var breakable = first === last && blocks[first].breakable === true;
+    if (page && bottoms[last] - page.top > room) {
+      if (breakable) {
+        var totalLines = Math.max(1, counts[first] || 1);
+        var fitLines = Math.floor((room - (tops[first] - page.top)) / line);
+        if (fitLines < 2 || (totalLines - fitLines < 2 && fitLines < 3)) close();
+      } else {
+        close();
+      }
+    }
     if (!page) page = { top: tops[first], bottom: tops[first], first: first, last: first };
     if (bottoms[last] - page.top <= room) {
       page.bottom = bottoms[last];
@@ -1507,9 +1637,13 @@ function paginate(blocks, counts, line, capacity, firstCapacity) {
       continue;
     }
     for (var k = first; k <= last; k++) {
-      for (var n = 0; n < Math.max(1, counts[k] || 1); n++) {
+      var linesInBlock = Math.max(1, counts[k] || 1);
+      for (var n = 0; n < linesInBlock; n++) {
         var lineTop = tops[k] + n * line;
-        if (lineTop + line - page.top > room && page.bottom > page.top) {
+        var willOverflow = lineTop + line - page.top > room && page.bottom > page.top;
+        var nextWouldBeWidow = blocks[k].breakable === true && n === linesInBlock - 2 &&
+          lineTop + 2 * line - page.top > room && (page.bottom - page.top) >= line * 2;
+        if (willOverflow || nextWouldBeWidow) {
           close();
           page = { top: lineTop, bottom: lineTop, first: k, last: k };
         }

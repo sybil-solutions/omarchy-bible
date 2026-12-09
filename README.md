@@ -32,6 +32,7 @@ The plugin registers the IPC target `sero.bible`, so `omarchy-shell shell toggle
 ## What it does
 
 - **Pages** — a chapter is set as pages, not a scroll. Each verse starts on its own row with its number hung in the margin, a little air between verses, section headings, poetry indents with turnover lines, the KJV's translator italics, and the words of Christ in red when you press `r`. Scripture is set a step dimmer than the titles, numbers and controls around it, at a 1.6 line height. A page never breaks inside a verse. The folio under the text says where you are (`3 / 6`), and the last page turn carries on into the next chapter. Literata is bundled for Scripture; everything else follows the bar font.
+- **Reader's mode** — `m`, or the **Aa** menu (`a`), sets prose as continuous indented paragraphs with no verse numbers, editorial headings or in-text chapter heading (canonical psalm titles stay), breaking long paragraphs cleanly across pages while keeping click-to-select, highlights, notes and bookmarks. Each option — paragraphs (`p`), verse numbers (`v`), section headings, chapter heading, text size and red letters — can also be toggled on its own, in both the panel and the web app.
 - **Text size** — from 14 to 30 px, a pixel a step: `+` and `-`, `Ctrl` with `+`, `-` or the wheel, a pinch on the touchpad, or the **Aa** in the header (`a`). `Ctrl+0` goes back to 18. The page is set again at the new size and stays on the verse it was on, in the card and in the full-screen spread alike.
 - **Colours** — the reader wears the website's palette: warm paper and ink with a red accent, dark on a dark Omarchy theme and light on a light one. **Aa → Omarchy theme** (`o`) takes every tone from the Omarchy theme instead. Either way the quiet inks are held to a contrast floor.
 - **Library** — `c`, or a click on the title. Every book of the wider canon under Old Testament, Deuterocanon, New Testament, Pseudepigrapha and Gnostic Gospels, with a chapter grid beside it and a *Continue reading* list of the places you were last on top. Type to filter (`tob`, `1 cor`), or type a reference (`jn 3:16`) and press Enter. A book the open translation does not print says which one does, and opens in it.
@@ -83,10 +84,12 @@ This is a companion panel, not a replacement for bible-rs. It keeps the reader, 
 | `Backspace` | Back to where you were before a jump |
 | `t` / `T` | Next translation / list of translations |
 | `L` | Language |
+| `m` | Toggle Reader's mode (clean prose) |
+| `p` / `v` | Toggle paragraphs · verse numbers |
 | `r` | Toggle red letters |
 | `+` / `-`, `Ctrl` `+` / `Ctrl` `-` | Larger / smaller text |
 | `Ctrl` `0` | Text back to 18 px |
-| `a` | Text size and colours (the Aa in the header) |
+| `a` | Text size, colours and reading layout (the Aa in the header) |
 | `o` | The Bible's own colours / the Omarchy theme's |
 | `s` | Reading activity |
 | `f` | Full screen / back to the card |
@@ -172,7 +175,7 @@ HuePicker.qml        the field a colour of your own is picked from
 shaders/             the picture's tone, the blur behind the words and the shadows (GLSL; each .qsb is its .frag through Qt's `qsb --qt6`)
 KeysView.qml         the key table
 TranslationMenu.qml  translation list
-TypeMenu.qml         the Aa popover: text size and colours
+TypeMenu.qml         the Aa popover: text size, colours and reading layout
 Theme.qml            the tones: the website's palette, or the bar's theme
 Caps.qml, Pill.qml   small-caps label and header pill
 Model.js             canon, reference parser, chapter flow and pagination, library rows, search, state migration
