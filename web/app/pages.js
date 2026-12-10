@@ -36,7 +36,7 @@ export function onMode(before, after) {
 // The space a verse row keeps above and below its text, for its wash.
 const PAD = 6;
 const s = {
-  reader: null, key: "", page: 0, cols: 1, pages: [], info: [], tops: [], bottoms: [], spans: {}, verses: [],
+  reader: null, key: "", page: 0, cols: 1, pages: [], info: [], tops: [], bottoms: [], spans: {}, verseBounds: {}, inlineBounds: [], verses: [],
   leaves: [], rtl: false, shift: 0, held: () => 0, ends: () => [false, false], shown: null
 };
 
@@ -64,13 +64,19 @@ export const pager = {
     s.held = opts.held || s.held;
     s.ends = opts.ends || s.ends;
     s.shown = opts.shown || null;
+    const chCls = opts.chapterClass || "chapter";
     reader.innerHTML = '<div class="spread"><button type="button" class="edge" data-turn="-1" aria-label="Previous page">' + icon(s.rtl ? "right" : "left", 20) + "</button>" +
-      '<div class="leaves"><div class="leaf"><div class="win"><div class="chapter">' + html + '</div></div></div><div class="leaf"><div class="win"></div></div></div>' +
+      '<div class="leaves"><div class="leaf"><div class="win"><div class="' + chCls + '">' + html + '</div></div></div><div class="leaf"><div class="win"></div></div></div>' +
       '<button type="button" class="edge" data-turn="1" aria-label="Next page">' + icon(s.rtl ? "left" : "right", 20) + '</button></div><div class="folio" dir="ltr"></div>';
     s.leaves = Array.from(reader.querySelectorAll(".leaf"));
     measure();
     let target = 0;
-    if (same) target = anchor > 0 ? pager.pageOfVerse(anchor) : was;
+    if (same) {
+      if (anchor > 0) {
+        const keep = was < s.pages.length && verseOnPages(anchor, snap(was), s.cols);
+        target = keep ? was : pager.pageOfVerse(anchor);
+      } else target = was;
+    }
     else if (opts.landing === "last") target = pager.count - 1;
     else if (opts.verse > 0) target = pager.pageOfVerse(opts.verse);
     s.key = opts.key;
@@ -83,21 +89,30 @@ export const pager = {
     if (!desk || printing.matches || !s.reader || !s.reader.isConnected || !s.pages.length) return;
     const anchor = pager.anchorVerse(), was = s.page;
     measure();
-    show(anchor > 0 ? pager.pageOfVerse(anchor) : was);
+    let target = was;
+    if (anchor > 0) {
+      const keep = was < s.pages.length && verseOnPages(anchor, snap(was), s.cols);
+      target = keep ? was : pager.pageOfVerse(anchor);
+    }
+    show(target);
   },
 
-  clear() { s.reader = null; s.key = ""; s.pages = []; s.leaves = []; s.page = 0; },
+  clear() { s.reader = null; s.key = ""; s.pages = []; s.verseBounds = {}; s.inlineBounds = []; s.leaves = []; s.page = 0; },
 
   pageOfVerse(number) {
+    const bounds = s.verseBounds[number];
+    if (bounds) {
+      const y = bounds[0];
+      for (let p = 0; p < s.pages.length; p++) if (y < s.pages[p].bottom) return p;
+      return Math.max(0, s.pages.length - 1);
+    }
     const span = s.spans[number];
     if (!span) return 0;
     for (let p = 0; p < s.pages.length; p++) if (s.pages[p].last >= span[0]) return p;
     return Math.max(0, s.pages.length - 1);
   },
   verseShowing(number) {
-    if (!s.spans[number]) return false;
-    const at = pager.pageOfVerse(number);
-    return at >= s.page && at < s.page + s.cols;
+    return verseOnPages(number, s.page, s.cols);
   },
   // The first and last verses that begin on the pages now showing.
   firstVerse() { return s.verses.find((number) => pager.verseShowing(number)) || 0; },
@@ -138,6 +153,18 @@ export const pager = {
   }
 };
 
+function verseOnPages(number, startPage, count) {
+  if (!s.spans[number] || !s.pages.length) return false;
+  const bounds = s.verseBounds[number];
+  if (bounds) {
+    const first = s.pages[Math.max(0, Math.min(startPage, s.pages.length - 1))];
+    const last = s.pages[Math.max(0, Math.min(startPage + count - 1, s.pages.length - 1))];
+    return bounds[1] > first.top + 0.5 && bounds[0] < last.bottom - 0.5;
+  }
+  const at = pager.pageOfVerse(number);
+  return at >= startPage && at < startPage + count;
+}
+
 function snap(value) {
   const bounded = Math.max(0, Math.min(pager.count - 1, value));
   return Math.floor(bounded / s.cols) * s.cols;
@@ -152,7 +179,8 @@ function measure() {
   const size = base * (parseFloat(style.getPropertyValue("--scr-scale")) || 1);
   const line = Math.round(size * (parseFloat(style.getPropertyValue("--scr-lh")) || 1.62));
   const cols = reader.clientWidth >= base * 70 + 100 ? 2 : 1;
-  const number = Math.round(size * 1.4), gutter = number + 10;
+  const noNumbers = state.paragraphs === true || state.verseNumbers === false;
+  const number = noNumbers ? 0 : Math.round(size * 1.4), gutter = noNumbers ? 0 : number + 10;
   const fold = cols > 1 ? Math.round(size * 3.6) : 0;
   // About 62 characters of Literata, however much room there is.
   const room = (leaves.clientWidth - 2 * PAD - 20 * cols - fold * (cols - 1)) / cols - gutter;
@@ -172,15 +200,47 @@ function measure() {
   if (cols > 1) second.appendChild(first.cloneNode(true));
   s.leaves[1].hidden = cols < 2;
 
-  const blocks = [], counts = [], tops = [], bottoms = [], verses = [];
+  const blocks = [], counts = [], tops = [], bottoms = [], verses = [], seenVerse = {}, verseBounds = {}, inlineBounds = [];
+  const chapterRect = first.getBoundingClientRect();
   let shift = 0;
   Array.from(first.children).forEach((node, at) => {
     const verse = node.classList.contains("v");
+    const prose = node.classList.contains("prose-p");
+    const poetry = node.classList.contains("q-line");
     const a = node.offsetTop + (verse ? PAD : 0), b = node.offsetTop + node.offsetHeight - (verse ? PAD : 0);
     if (at === 0) shift = a;
-    const number_ = verse ? +node.dataset.v : 0;
     const heading = node.classList.contains("opener") || node.classList.contains("heading");
-    blocks.push({ margin: at ? a - bottoms[at - 1] : 0, heading: heading, lead: verse || node.classList.contains("empty"), verse: number_ });
+    let number_ = verse ? +node.dataset.v : 0;
+    let inVerses = null, spanBounds = null;
+    if (prose || poetry) {
+      inVerses = [];
+      spanBounds = [];
+      for (const el of node.querySelectorAll(".v[data-v]")) {
+        const vn = +el.dataset.v;
+        const r = el.getBoundingClientRect();
+        const topY = r.top - chapterRect.top - shift;
+        const botY = r.bottom - chapterRect.top - shift;
+        spanBounds.push([topY, botY]);
+        if (!vn) continue;
+        if (inVerses.indexOf(vn) < 0) inVerses.push(vn);
+        if (!verseBounds[vn]) verseBounds[vn] = [topY, botY];
+        else {
+          if (topY < verseBounds[vn][0]) verseBounds[vn][0] = topY;
+          if (botY > verseBounds[vn][1]) verseBounds[vn][1] = botY;
+        }
+      }
+      if (inVerses.length) number_ = inVerses[0];
+    }
+    inlineBounds.push(spanBounds);
+    const block = {
+      margin: at ? a - bottoms[at - 1] : 0,
+      heading: heading,
+      lead: verse || ((prose || poetry) && !node.hasAttribute("data-cont")) || node.classList.contains("empty"),
+      verse: number_
+    };
+    if (inVerses && inVerses.length) block.verses = inVerses;
+    if (prose) block.breakable = true;
+    blocks.push(block);
     // Whole lines where the block is text on the line; what it measures where
     // it is not (the opener), so the breaks fall where the browser put them.
     // Model.paginate gives every block a line at least, so a shorter one is
@@ -188,13 +248,18 @@ function measure() {
     const lines = Math.max(1, (b - a) / line), whole = Math.round(lines);
     counts.push(Math.abs(lines - whole) < 0.02 ? whole : lines);
     tops.push(a); bottoms.push(Math.max(b, a + line));
-    if (verse) verses.push(number_);
+    const added = inVerses || (verse ? [number_] : []);
+    for (const vn of added) {
+      if (vn > 0 && !seenVerse[vn]) { seenVerse[vn] = true; verses.push(vn); }
+    }
   });
   const capacity = height - 2 * PAD;
   const layout = M.paginate(blocks, counts, line, capacity, capacity);
   s.info = blocks;
   s.tops = tops; s.bottoms = bottoms; s.shift = shift;
   s.spans = layout.spans;
+  s.verseBounds = verseBounds;
+  s.inlineBounds = inlineBounds;
   s.pages = blocks.length ? layout.pages : [];
   s.verses = verses;
 }
@@ -215,7 +280,20 @@ function show(value) {
     win.style.marginTop = (PAD - above) + "px";
     chapter.style.transform = "translateY(" + -(page.top + s.shift - above) + "px)";
     const rows = chapter.children;
-    for (let i = 0; i < rows.length; i++) rows[i].classList.toggle("off", i < page.first || i > page.last);
+    for (let i = 0; i < rows.length; i++) {
+      const off = i < page.first || i > page.last;
+      rows[i].classList.toggle("off", off);
+      const spans = s.inlineBounds[i];
+      if (!off && spans) {
+        const nodes = rows[i].querySelectorAll(".v[data-v]");
+        for (let j = 0; j < nodes.length && j < spans.length; j++) {
+          const clipped = spans[j][1] <= page.top + 0.5 || spans[j][0] >= page.bottom - 0.5;
+          nodes[j].tabIndex = clipped ? -1 : 0;
+          if (clipped) nodes[j].setAttribute("aria-hidden", "true");
+          else nodes[j].removeAttribute("aria-hidden");
+        }
+      }
+    }
   });
   const folio = $(".folio", s.reader), ends = s.ends();
   folio.textContent = pager.count > 1 || s.verses.length ? pager.folio : "";

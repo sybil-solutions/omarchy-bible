@@ -80,7 +80,7 @@ Panel {
   // read · daily · library · search · stats · share · keys
   property string mode: "read"
   property bool menuOpen: false
-  // The Aa popover: text size and colours.
+  // The Aa popover: text size, colours, and reading layout.
   property bool typeOpen: false
   property bool editingNote: false
   property string notice: ""
@@ -114,6 +114,10 @@ Panel {
       bookmarks: {},
       notes: {},
       redLetters: false,
+      paragraphs: false,
+      verseNumbers: true,
+      headings: true,
+      chapterHead: true,
       fontSize: 18,
       followTheme: false,
       tracking: true,
@@ -152,6 +156,7 @@ Panel {
   readonly property bool trackingSetting: root.store.tracking !== false
   readonly property bool trackingForcedOff: Quickshell.env("DO_NOT_TRACK") === "1"
   readonly property bool trackingEnabled: !trackingForcedOff && trackingSetting
+  readonly property bool readersMode: Model.isReadersMode(root.store)
 
   readonly property var htmlOptions: ({
     red: theme.hex(theme.wordsOfChrist),
@@ -231,6 +236,10 @@ Panel {
       next.bookmarks = saved.bookmarks || {};
       next.notes = saved.notes || {};
       next.redLetters = saved.redLetters === true;
+      next.paragraphs = saved.paragraphs === true;
+      next.verseNumbers = saved.verseNumbers !== false;
+      next.headings = saved.headings !== false;
+      next.chapterHead = saved.chapterHead !== false;
       next.fontSize = Model.clamp(parseInt(saved.fontSize, 10) || root.standardFont, root.smallestFont, root.largestFont);
       next.followTheme = saved.followTheme === true;
       next.tracking = saved.tracking !== false;
@@ -275,6 +284,10 @@ Panel {
       bookmarks: root.store.bookmarks,
       notes: root.store.notes,
       redLetters: root.store.redLetters === true,
+      paragraphs: root.store.paragraphs === true,
+      verseNumbers: root.store.verseNumbers !== false,
+      headings: root.store.headings !== false,
+      chapterHead: root.store.chapterHead !== false,
       fontSize: root.store.fontSize,
       followTheme: root.store.followTheme === true,
       tracking: root.store.tracking !== false,
@@ -698,7 +711,7 @@ Panel {
     root.say(root.store.redLetters ? "Words of Christ in red" : "Words of Christ in black");
   }
 
-  // ---- Text size and colours -------------------------------------------
+  // ---- Text size, colours and reading layout ---------------------------
   // The size is in pixels of Literata, a step at a time: + and −, Ctrl with
   // them or with the wheel, a pinch, and the Aa in the header all end here.
   // The page is set again at the new size and stays on its verse (Pages).
@@ -732,9 +745,41 @@ Panel {
     root.say(follow ? "The colours of the Omarchy theme" : "The Bible's own colours");
   }
 
+  function toggleReadersMode() {
+    if (root.readersMode) {
+      root.update({ paragraphs: false, verseNumbers: true, headings: true, chapterHead: true });
+      root.say("Standard layout");
+    } else {
+      root.update({ paragraphs: true, verseNumbers: false, headings: false, chapterHead: false });
+      root.say("Reader's mode");
+    }
+  }
+
+  function toggleDisplaySetting(key) {
+    if (key === "redLetters") { root.toggleRedLetters(); return; }
+    if (key === "paragraphs") {
+      var nextP = root.store.paragraphs !== true;
+      root.update({ paragraphs: nextP });
+      root.say(nextP ? "Paragraphs" : "Verse by verse");
+    } else if (key === "verseNumbers") {
+      var nextV = root.store.verseNumbers === false;
+      root.update({ verseNumbers: nextV });
+      root.say(nextV ? "Verse numbers shown" : "Verse numbers hidden");
+    } else if (key === "headings") {
+      var nextH = root.store.headings === false;
+      root.update({ headings: nextH });
+      root.say(nextH ? "Section headings shown" : "Section headings hidden");
+    } else if (key === "chapterHead") {
+      var nextC = root.store.chapterHead === false;
+      root.update({ chapterHead: nextC });
+      root.say(nextC ? "Chapter heading shown" : "Chapter heading hidden");
+    }
+  }
+
   function toggleType() {
     var next = !root.typeOpen;
     root.menuOpen = false;
+    if (next) typeMenu.show();
     root.typeOpen = next;
     root.focusKeys();
   }
@@ -1074,8 +1119,9 @@ Panel {
       return;
     }
     if (root.typeOpen) {
-      // Sideways sizes the text, as the two letters in the popover do.
-      if (dx) root.adjustFont(dx);
+      // Up and down walk the reading toggles; sideways sizes the text.
+      if (dy) typeMenu.move(dy);
+      else if (dx) root.adjustFont(dx);
       return;
     }
     if (root.mode === "read") {
@@ -1096,7 +1142,7 @@ Panel {
 
   function handleReturn() {
     if (root.menuOpen) translationMenu.activate();
-    else if (root.typeOpen) root.typeOpen = false;
+    else if (root.typeOpen) { if (!typeMenu.activate()) root.typeOpen = false; }
     else if (root.mode === "read") { if (root.selectedVerse > 0) root.copyVerse(); }
     else if (root.mode === "daily") splash.activate();
     else if (root.mode === "library") libraryView.activate();
@@ -1106,7 +1152,7 @@ Panel {
 
   function handleSpace(modifiers) {
     if (root.menuOpen) translationMenu.activate();
-    else if (root.typeOpen) root.typeOpen = false;
+    else if (root.typeOpen) { if (!typeMenu.activate()) root.typeOpen = false; }
     else if (root.mode === "read") root.turnPage(modifiers & Qt.ShiftModifier ? -1 : 1);
     else if (root.mode === "daily") splash.activate();
     else if (root.mode === "library") libraryView.activate();
@@ -1128,7 +1174,11 @@ Panel {
       else if (text === "-" || text === "_") root.adjustFont(-1);
       else if (text === "0") root.resetFont();
       else if (key === "o") root.setFollowTheme(root.store.followTheme !== true);
-      else if (key === "a") root.typeOpen = false;
+      else if (key === "m") root.toggleReadersMode();
+      else if (key === "p") root.toggleDisplaySetting("paragraphs");
+      else if (key === "v") root.toggleDisplaySetting("verseNumbers");
+      else if (key === "r") root.toggleRedLetters();
+      else if (key === "a" || text === ",") root.typeOpen = false;
       return;
     }
     if (root.mode === "library") { libraryView.typed(text); return; }
@@ -1176,9 +1226,12 @@ Panel {
     else if (key === "n") root.startNote();
     else if (key === "y") root.copyVerse();
     else if (key === "r") root.toggleRedLetters();
+    else if (key === "m") root.toggleReadersMode();
+    else if (key === "p") root.toggleDisplaySetting("paragraphs");
+    else if (key === "v") root.toggleDisplaySetting("verseNumbers");
     else if (key === "f") root.toggleFullscreen();
     else if (key === "i") root.openShare();
-    else if (key === "a") root.toggleType();
+    else if (key === "a" || text === ",") root.toggleType();
     else if (key === "o") root.setFollowTheme(root.store.followTheme !== true);
     else if (text === "+" || text === "=") root.adjustFont(1);
     else if (text === "-" || text === "_") root.adjustFont(-1);
@@ -1538,8 +1591,8 @@ Panel {
         onTabRequested: function(direction) {
           if (root.mode === "daily") splash.move(direction);
           else if (root.mode === "library") libraryView.focusList();
-          else if (root.mode === "share") shareView.stepTab(direction);
-          else if (root.mode === "read" && !root.menuOpen) root.switchPanel(direction);
+          else if (root.mode === "share" && !root.menuOpen && !root.typeOpen) shareView.stepTab(direction);
+          else if (root.mode === "read" && !root.menuOpen && !root.typeOpen) root.switchPanel(direction);
         }
         onTextKey: function(text, modifiers) { root.handleText(text, modifiers) }
       }
@@ -1676,14 +1729,14 @@ Panel {
               onClicked: root.menuOpen ? root.menuOpen = false : root.openMenu()
             }
 
-            // Text size and colours, as the website's type sheet.
+            // Text size, colours and reading layout, as the website's type sheet.
             ToolButton {
               anchors.verticalCenter: parent.verticalCenter
               iconText: "Aa"
               fontFamily: theme.serif
               fontSize: Style.font.body
               size: Style.space(30) | 1
-              tooltipText: root.typeOpen ? "" : "Text size and colours (a)"
+              tooltipText: root.typeOpen ? "" : "Text size, colours and reading (a)"
               lit: root.typeOpen
               onClicked: root.toggleType()
             }
@@ -1805,9 +1858,12 @@ Panel {
               eyebrow: Model.bookContext(root.book).label
               // English says "Chapter 3"; another language heads the chapter
               // with the book's own name and the number.
-              chapterHead: root.singleChapter ? ""
+              chapterHead: root.store.chapterHead === false || root.singleChapter ? ""
                 : (theme.language === "en" ? (root.book === "psa" ? "Psalm " : "Chapter ") + root.chapter
                   : Model.chapterLabel(root.translation, root.book, root.chapter))
+              paragraphs: root.store.paragraphs === true
+              showVerseNumbers: root.store.verseNumbers !== false
+              headings: root.store.headings !== false
               fontSize: Math.round(root.fontSize * theme.scale)
               columns: root.fullscreen && width >= root.fontSize * 70 + Style.space(100) ? 2 : 1
               selectedVerse: root.selectedVerse
@@ -1930,7 +1986,7 @@ Panel {
             }
           }
 
-          // The translations, under the name that opens them.
+          // The translations or display controls, under the button that opens them.
           MouseArea {
             anchors.fill: parent
             visible: root.menuOpen || root.typeOpen
@@ -1961,7 +2017,7 @@ Panel {
             Behavior on scale { NumberAnimation { duration: Style.duration(140); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
           }
 
-          // The size of the text and its colours, under the Aa.
+          // The size of the text, colours and reading layout, under the Aa.
           TypeMenu {
             id: typeMenu
             visible: opacity > 0
@@ -1972,15 +2028,24 @@ Panel {
             anchors.rightMargin: frame.margin
             anchors.top: parent.top
             anchors.topMargin: Style.space(6)
+            maxHeight: Math.max(Style.space(180), parent.height - Style.space(18))
             theme: theme
             fontSize: root.fontSize
             smallest: root.smallestFont
             largest: root.largestFont
             standard: root.standardFont
             followTheme: theme.followTheme
+            readersMode: root.readersMode
+            paragraphs: root.store.paragraphs === true
+            verseNumbers: root.store.verseNumbers !== false
+            headings: root.store.headings !== false
+            chapterHead: root.store.chapterHead !== false
+            redLetters: root.store.redLetters === true
             onStepped: function(delta) { root.adjustFont(delta); root.focusKeys(); }
             onResetRequested: { root.resetFont(); root.focusKeys(); }
             onFollowPicked: function(follow) { root.setFollowTheme(follow); root.focusKeys(); }
+            onToggleReadersMode: { root.toggleReadersMode(); root.focusKeys(); }
+            onToggleSetting: function(key) { root.toggleDisplaySetting(key); root.focusKeys(); }
 
             Behavior on opacity { NumberAnimation { duration: Style.duration(root.typeOpen ? 140 : 90); easing.type: Easing.OutCubic } }
             Behavior on scale { NumberAnimation { duration: Style.duration(140); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }

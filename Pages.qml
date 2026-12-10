@@ -33,6 +33,9 @@ Item {
   property string eyebrow: ""
   // The line that opens the chapter ("Psalm 23"); empty for a book of one.
   property string chapterHead: ""
+  property bool paragraphs: false
+  property bool showVerseNumbers: true
+  property bool headings: true
   property int fontSize: 18
   property int columns: 1
   property int selectedVerse: 0
@@ -69,7 +72,7 @@ Item {
   // hang on the right, and the first page of a spread is the right-hand one.
   readonly property bool rtl: theme.rtl
   readonly property int verseGap: Math.max(8, Math.round(fontSize * 0.5))
-  readonly property int numberColumn: Math.round(fontSize * 2.3)
+  readonly property int numberColumn: (paragraphs || !showVerseNumbers) ? 0 : Math.round(fontSize * 2.3)
   readonly property int indent: Math.round(fontSize * 1.1)
   readonly property int edgeRoom: Style.space(40)
   readonly property int fold: columns > 1 ? Math.round(fontSize * 3.6) : 0
@@ -80,7 +83,7 @@ Item {
   readonly property int folioRoom: Style.space(34)
   // A page taller than a book's would be a column, not a page.
   readonly property int pageHeight: Math.max(line * 3, Math.min(height - folioRoom, Math.round(leafWidth * 1.5)))
-  readonly property int openerHeight: Math.round(line * 3.7)
+  readonly property int openerHeight: Math.round(line * (chapterHead !== "" ? 3.7 : 3.3))
   readonly property int numberSize: Math.round(fontSize * 0.72)
   readonly property int labelSize: Math.max(10, Math.round(fontSize * 0.66))
   // The selected verse's wash reaches a little past the text on either side.
@@ -89,6 +92,8 @@ Item {
   property var verseNumbers: []
   property var blockAt: []      // where each block starts in the document
   property var blockInfo: []    // what Model.flowHtml printed
+  property var runAt: []        // verse runs inside paragraphs: { pos, block, verse }
+  property var verseBounds: ({}) // [topY, bottomY] of each verse in paragraph mode
   property var tops: []
   property var bottoms: []
   property var spans: ({})
@@ -143,6 +148,11 @@ Item {
       bookmarks: pages.bookmarks,
       notes: pages.notes,
       chapterHead: pages.chapterHead,
+      paragraphs: pages.paragraphs,
+      verseNumbers: pages.showVerseNumbers,
+      headings: pages.headings,
+      selectedVerse: pages.selectedVerse,
+      selection: pages.theme.hex(pages.theme.selection),
       rtl: pages.rtl,
       plain: pages.theme.plain
     };
@@ -157,6 +167,8 @@ Item {
     pages.verseNumbers = [];
     pages.blockAt = [];
     pages.blockInfo = [];
+    pages.runAt = [];
+    pages.verseBounds = ({});
     pages.tops = [];
     pages.bottoms = [];
     pages.spans = ({});
@@ -182,30 +194,73 @@ Item {
     leafB.fresh().text = pages.columns > 1 ? result.html : "";
 
     // Every block opens with a mark; how far its last line sits below its
-    // first is how many lines it took.
+    // first is how many lines it took. In paragraph mode each verse run also
+    // carries a zero-width mark so clicking and jumping still land on the verse.
     var text = edit.getText(0, edit.length);
-    var starts = [];
-    for (var i = 0; i < text.length; i++) if (text.charCodeAt(i) === 0x2063) starts.push(i);
-    var counts = [];
+    var starts = [], runs = [], blockIdx = -1, runInBlock = 0;
+    for (var i = 0; i < text.length; i++) {
+      var code = text.charCodeAt(i);
+      if (code === 0x2063) {
+        starts.push(i);
+        blockIdx++;
+        runInBlock = 0;
+      } else if (code === 0x2062 && blockIdx >= 0 && blockIdx < result.blocks.length) {
+        var info = result.blocks[blockIdx];
+        var vNum = info.verses && runInBlock < info.verses.length ? info.verses[runInBlock] : info.verse;
+        runs.push({ pos: i, block: blockIdx, verse: vNum });
+        runInBlock++;
+      }
+    }
+    var counts = [], blockHeadY = [];
     for (var b = 0; b < starts.length; b++) {
       var head = edit.positionToRectangle(starts[b]);
       var foot = edit.positionToRectangle(b + 1 < starts.length ? starts[b + 1] - 1 : edit.length);
+      blockHeadY.push(head.y);
       counts.push(Math.max(1, Math.round((foot.y - head.y) / pages.line) + 1));
     }
     var layout = Model.paginate(result.blocks, counts, pages.line, pages.pageHeight,
       pages.opener ? pages.pageHeight - pages.openerHeight : pages.pageHeight);
+    var vBounds = {};
+    for (var r = 0; r < runs.length; r++) {
+      var rv = runs[r].verse;
+      if (rv <= 0) continue;
+      var rb = runs[r].block;
+      var blockEnd = rb + 1 < starts.length ? starts[rb + 1] - 1 : edit.length;
+      var runEnd = (r + 1 < runs.length && runs[r + 1].block === rb) ? runs[r + 1].pos - 1 : blockEnd;
+      if (runEnd < runs[r].pos) runEnd = runs[r].pos;
+      var maxLine = Math.max(0, (counts[rb] || 1) - 1);
+      var startLine = Math.max(0, Math.min(maxLine, Math.round((edit.positionToRectangle(runs[r].pos).y - blockHeadY[rb]) / pages.line)));
+      var endLine = Math.max(startLine, Math.min(maxLine, Math.round((edit.positionToRectangle(runEnd).y - blockHeadY[rb]) / pages.line)));
+      var topY = layout.tops[rb] + startLine * pages.line;
+      var botY = layout.tops[rb] + (endLine + 1) * pages.line;
+      if (vBounds[rv] === undefined) vBounds[rv] = [topY, botY];
+      else {
+        if (topY < vBounds[rv][0]) vBounds[rv][0] = topY;
+        if (botY > vBounds[rv][1]) vBounds[rv][1] = botY;
+      }
+    }
 
     pages.verseNumbers = result.verses;
     pages.blockAt = starts;
     pages.blockInfo = result.blocks;
+    pages.runAt = runs;
+    pages.verseBounds = vBounds;
     pages.tops = layout.tops;
     pages.bottoms = layout.bottoms;
     pages.spans = layout.spans;
     pages.pageList = layout.pages;
 
     var target = 0;
-    if (same) target = anchor > 0 ? pages.pageOfVerse(anchor) : pages.page;
-    else if (pages.landing === "last") target = pages.pageCount - 1;
+    if (same) {
+      if (anchor > 0) {
+        // Stay on the current page if the anchor verse is still visible on it
+        // (e.g. clicking the continuation of a verse split across pages).
+        var keep = pages.page < pages.pageList.length && pages.verseOnPages(anchor, pages.page, pages.columns);
+        target = keep ? pages.page : pages.pageOfVerse(anchor);
+      } else {
+        target = pages.page;
+      }
+    } else if (pages.landing === "last") target = pages.pageCount - 1;
     else if (pages.selectedVerse > 0) target = pages.pageOfVerse(pages.selectedVerse);
     var direction = same ? 0 : (pages.landing === "last" ? -1 : 1);
     pages.landing = "";
@@ -230,14 +285,32 @@ Item {
   }
 
   function pageOfVerse(number) {
+    var bounds = pages.verseBounds[number];
+    if (bounds) {
+      var y = bounds[0];
+      for (var p = 0; p < pages.pageList.length; p++) {
+        if (y < pages.pageList[p].bottom) return p;
+      }
+      return Math.max(0, pages.pageList.length - 1);
+    }
     var span = pages.spans[number];
     return span ? pages.pageOfBlock(span[0]) : 0;
   }
 
-  function verseShowing(number) {
-    if (!pages.spans[number]) return false;
+  function verseOnPages(number, startPage, count) {
+    if (!pages.spans[number] || !pages.pageList.length) return false;
+    var bounds = pages.verseBounds[number];
+    if (bounds) {
+      var first = pages.pageList[Math.max(0, Math.min(startPage, pages.pageList.length - 1))];
+      var last = pages.pageList[Math.max(0, Math.min(startPage + count - 1, pages.pageList.length - 1))];
+      return bounds[1] > first.top && bounds[0] < last.bottom;
+    }
     var at = pages.pageOfVerse(number);
-    return at >= pages.page && at < pages.page + pages.laidColumns;
+    return at >= startPage && at < startPage + count;
+  }
+
+  function verseShowing(number) {
+    return pages.verseOnPages(number, pages.page, pages.laidColumns);
   }
 
   // The first and last verses that begin on the pages now showing.
@@ -308,7 +381,17 @@ Item {
       if (pages.blockAt[i] <= position) found = i;
       else break;
     }
-    return found >= 0 && pages.blockInfo[found] ? pages.blockInfo[found].verse : 0;
+    if (found < 0 || !pages.blockInfo[found] || pages.blockInfo[found].heading) return 0;
+    if (pages.runAt.length > 0) {
+      var hit = 0;
+      for (var r = 0; r < pages.runAt.length; r++) {
+        if (pages.runAt[r].block !== found) continue;
+        if (pages.runAt[r].pos <= position) hit = pages.runAt[r].verse;
+        else break;
+      }
+      if (hit > 0) return hit;
+    }
+    return pages.blockInfo[found].verse;
   }
 
   onFlowChanged: schedule()
@@ -321,6 +404,10 @@ Item {
   onNotesChanged: schedule()
   onOpenerChanged: schedule()
   onChapterHeadChanged: schedule()
+  onParagraphsChanged: schedule()
+  onShowVerseNumbersChanged: schedule()
+  onHeadingsChanged: schedule()
+  onSelectedVerseChanged: if (pages.paragraphs) schedule()
   onDigitWidthChanged: schedule()
 
   Connections {
@@ -444,7 +531,7 @@ Item {
 
         // The verse in hand: a wash behind its row, number and all.
         Rectangle {
-          visible: leaf.selected !== undefined
+          visible: !pages.paragraphs && leaf.selected !== undefined
           x: -pages.washPad
           y: leaf.selected ? pages.tops[leaf.selected[0]] : 0
           width: parent.width + pages.washPad * 2

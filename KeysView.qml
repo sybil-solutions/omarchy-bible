@@ -46,8 +46,10 @@ Item {
       ["+  −", "Larger, smaller text"],
       ["Ctrl + − 0", "The same · 0 back to 18 px"],
       ["Ctrl wheel", "Size the text; a pinch too"],
-      ["a", "Text size and colours"],
+      ["a", "Text size, colours and reading"],
       ["o", "The Bible's colours or the theme's"],
+      ["m", "Reader's mode (clean prose)"],
+      ["p  v", "Paragraphs · verse numbers"],
       ["r", "Words of Christ in red"],
       ["s", "Reading activity"],
       ["↵ c a", "Daily verse: in · context · another"],
@@ -83,7 +85,7 @@ Item {
 
             required property var modelData
             width: side.width
-            spacing: Style.space(5)
+            spacing: Style.space(keys.tight ? 4 : 5)
 
             Caps {
               text: group.modelData.title
