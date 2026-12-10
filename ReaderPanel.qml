@@ -2028,7 +2028,7 @@ Panel {
             anchors.rightMargin: frame.margin
             anchors.top: parent.top
             anchors.topMargin: Style.space(6)
-            maxHeight: Math.max(Style.space(180), body.height - Style.space(12))
+            maxHeight: Math.max(Style.space(180), parent.height - Style.space(18))
             theme: theme
             fontSize: root.fontSize
             smallest: root.smallestFont

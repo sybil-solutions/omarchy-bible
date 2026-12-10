@@ -85,7 +85,7 @@ Item {
 
             required property var modelData
             width: side.width
-            spacing: Style.space(5)
+            spacing: Style.space(keys.tight ? 4 : 5)
 
             Caps {
               text: group.modelData.title

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Commons
+import qs.Ui
 
 // How the page is set: text size, colours, and reading layout. It hangs under
 // the Aa in the header, as the type sheet does on the website. The keys work
@@ -80,6 +81,7 @@ Rectangle {
   // The wheel stops here too, so it never turns the page underneath.
   MouseArea {
     anchors.fill: parent
+    acceptedButtons: Qt.AllButtons
     onWheel: function(wheel) { wheel.accepted = true }
   }
 
@@ -132,7 +134,29 @@ Rectangle {
     contentWidth: width
     contentHeight: menu.contentTotal
     boundsBehavior: Flickable.StopAtBounds
+    flickableDirection: Flickable.VerticalFlick
     interactive: contentHeight > height
+
+    WheelScroll { flickable: scroller; stepHeight: Style.space(30) }
+
+    onHeightChanged: {
+      if (scroller.contentHeight <= scroller.height) scroller.contentY = 0;
+      else Qt.callLater(menu.ensureCursorVisible);
+    }
+
+    // Where the menu is, when there is more of it than shows.
+    Rectangle {
+      parent: scroller
+      visible: scroller.contentHeight > scroller.height
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(3)
+      width: Math.max(2, Style.space(2))
+      radius: width / 2
+      y: Style.space(6) + (scroller.height - Style.space(12)) * scroller.contentY / scroller.contentHeight
+      height: (scroller.height - Style.space(12)) * scroller.height / scroller.contentHeight
+      color: menu.theme.faint
+      opacity: 0.6
+    }
 
     Column {
       id: column
