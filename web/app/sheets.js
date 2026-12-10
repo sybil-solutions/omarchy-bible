@@ -441,6 +441,15 @@ function compare(body) {
           '<div class="t" data-lang="' + l + '" lang="' + l + '" dir="' + (M.isRtl(id) ? "rtl" : "ltr") + '" data-cmp="' + id + '">' + (id === view.tid ? esc(selectionText(numbers)) : "…") + "</div></div>";
       }).join("") + "</div>";
     ids.filter((id) => id !== view.tid).forEach((id) => {
+      // These editions use different recensions or numbering in these books.
+      // Looking up the same number can return an entirely different passage.
+      const catholic = [id, view.tid].some((tid) => tid === "dra" || tid === "webc");
+      if (catholic && (["est", "dan", "psa"].includes(book) || M.CATHOLIC_EXTRAS.includes(book))) {
+        const node = $('[data-cmp="' + id + '"]', body);
+        node.textContent = "Verse numbering varies by edition. Open this translation to read the passage in context.";
+        node.classList.add("none");
+        return;
+      }
       data.looseBook(id, book).then((list) => {
         const node = $('[data-cmp="' + id + '"]', body);
         if (!node) return;

@@ -2,7 +2,7 @@
 
 ![The Bible panel on John 1](preview.png)
 
-A Bible reader in the Omarchy bar, ported from [bible-rs](https://github.com/michaelshimeles/bible-rs). Click the book mark for a typeset reader that turns pages instead of scrolling; the panel holds nine public-domain translations, the wider canon and a Gnostic reading edition — 97 books in all, from the Protestant canon through the deuterocanon and pseudepigrapha to the Gnostic Gospels at the end — a library, a verse of the day, live search, highlights, notes and bookmarks, opens full screen as a two-page spread, and turns the verse you are on into a shareable card. No network, no account.
+A Bible reader in the Omarchy bar, ported from [bible-rs](https://github.com/michaelshimeles/bible-rs). Click the book mark for a typeset reader that turns pages instead of scrolling; the panel holds two complete Catholic editions, the classic public-domain translations, the wider canon and a Gnostic reading edition — 97 books in all, from the Protestant canon through the deuterocanon and pseudepigrapha to the Gnostic Gospels at the end — a library, a verse of the day, live search, highlights, notes and bookmarks, opens full screen as a two-page spread, and turns the verse you are on into a shareable card. No network, no account.
 
 ## On the web
 
@@ -35,7 +35,7 @@ The plugin registers the IPC target `sero.bible`, so `omarchy-shell shell toggle
 - **Text size** — from 14 to 30 px, a pixel a step: `+` and `-`, `Ctrl` with `+`, `-` or the wheel, a pinch on the touchpad, or the **Aa** in the header (`a`). `Ctrl+0` goes back to 18. The page is set again at the new size and stays on the verse it was on, in the card and in the full-screen spread alike.
 - **Colours** — the reader wears the website's palette: warm paper and ink with a red accent, dark on a dark Omarchy theme and light on a light one. **Aa → Omarchy theme** (`o`) takes every tone from the Omarchy theme instead. Either way the quiet inks are held to a contrast floor.
 - **Library** — `c`, or a click on the title. Every book of the wider canon under Old Testament, Deuterocanon, New Testament, Pseudepigrapha and Gnostic Gospels, with a chapter grid beside it and a *Continue reading* list of the places you were last on top. Type to filter (`tob`, `1 cor`), or type a reference (`jn 3:16`) and press Enter. A book the open translation does not print says which one does, and opens in it.
-- **Translations** — KJV, WEB, BSB, ASV, YLT, DBY and WBS, all public domain. KJVA carries the KJV with the 1611 Apocrypha; APOC adds 3 and 4 Maccabees, the Letter of Jeremiah, Psalm 151, 1 Enoch and Jubilees; GNOS adds the eleven Gnostic Gospels at the end of the library. `t` goes to the next one in the language being read, `T` or the header pill lists them. Switching keeps the book, chapter and verse.
+- **Translations** — KJV, WEB, BSB, ASV, YLT, DBY and WBS, all public domain. DRA and WEB-C each carry the 73-book Catholic canon. KJVA carries the KJV with the 1611 Apocrypha; APOC adds 3 and 4 Maccabees, the Letter of Jeremiah, Psalm 151, 1 Enoch and Jubilees; GNOS adds the eleven Gnostic Gospels at the end of the library. `t` goes to the next one in the language being read, `T` or the header pill lists them. Switching keeps the book, chapter and verse.
 - **Languages** — twelve more, one translation each: Chinese (和合本), Hindi, Spanish (Reina-Valera 1909), Arabic (Van Dyck), French (Louis Segond), Bengali, Portuguese (Bíblia Livre), Russian (Synodal), Indonesian, Urdu, German (Luther 1912) and Polish (Uwspółcześniona Biblia Gdańska). The header pill, or `L`, opens the list of languages beside the translations; choosing one opens it at the same book, chapter and verse. Each script is set in a serif of its own (Noto Serif CJK, Devanagari and Bengali, Noto Naskh Arabic, Noto Nastaliq Urdu, when installed) with the leading it needs, and Arabic and Urdu read right to left: numbers hang on the right and a spread opens from the right-hand page.
 - **Verse of the day** — the first time the panel opens on a new local date it opens on a splash: the verse set large with its reference, the translation and the date, a slow simulation (fireflies, a flock, or motes of dust; `←` `→` or `1`–`3` change it) in the theme's colours behind, and **Enter** (`↵`), **Read in context** (`c`) and **Another verse** (`a`). The simulation only runs while the splash is on show, and is a single still frame when animations are turned off. It never moves your place: dismissing it leaves you where you stopped reading, and only *Read in context* goes to the passage (Backspace comes back). The same day always gives the same verse; *Another verse* draws a new one and that choice is kept for the day. The star in the header, or `d`, shows it again at any time.
 - **Search** — `/` searches the whole translation as you type, or only the open book (Tab). Every word must appear; `"exact phrase"` and `-excluded` work. Results show a snippet and jump to the verse.
@@ -50,7 +50,7 @@ The plugin registers the IPC target `sero.bible`, so `omarchy-shell shell toggle
 
 ## Scope
 
-This is a companion panel, not a replacement for bible-rs. It keeps the reader, all ten bundled translations, search and the study marks. Parallel columns, compare view, licensed/online translation import, and JSON/Markdown export stay in the native app.
+This is a companion panel, not a replacement for bible-rs. It keeps the reader, the bundled translations, search and the study marks. Parallel columns, compare view, licensed/online translation import, and JSON/Markdown export stay in the native app.
 
 ## Keys
 
@@ -115,7 +115,7 @@ None at runtime. Everything the panel reads is committed: the ten translation JS
 
 ## Data
 
-`data/<id>.json` holds one translation: a `books` list (`[id, name, abbr, chapters, firstChapter, source]`) and a flat `chapters` array in that book order. The original seven 66-book translations come from bible-rs's pinned `.bbl` files via `tools/build_data.py`, which keeps the paragraph, poetry and character-span marks and rewrites byte offsets to QML string indices. The three extended translations come from `tools/build_extras.py` (KJVA and APOC) and `tools/build_gnostic.py` (GNOS):
+`data/<id>.json` holds one translation: a `books` list (`[id, name, abbr, chapters, firstChapter, source]`) and a flat `chapters` array in that book order. The original seven 66-book translations come from bible-rs's pinned `.bbl` files via `tools/build_data.py`, which keeps the paragraph, poetry and character-span marks and rewrites byte offsets to QML string indices. DRA and WEB-C come from eBible.org USFM via `tools/build_catholic.py`. Three further editions come from `tools/build_extras.py` (KJVA and APOC) and `tools/build_gnostic.py` (GNOS):
 
 - **KJVA** — the eBible.org King James Version + Apocrypha USFM, with the bundled KJV text for the 66 shared books.
 - **APOC** — 3 and 4 Maccabees, the Letter of Jeremiah and Psalm 151 from Brenton's Septuagint, plus 1 Enoch and Jubilees in R. H. Charles's 1913 translation. `tools/usfm.py` converts the USFM.
@@ -127,13 +127,14 @@ To refresh everything:
 tools/fetch_sources.sh   # the seven bible-rs translations
 tools/fetch_extras.sh    # KJVA, Brenton and Charles
 tools/fetch_gnostic.sh   # the Gnostic Gospels
+tools/fetch_catholic.sh  # Douay–Rheims 1899 and World English Bible Catholic Edition
 ```
 
 The generated files are committed so installing the plugin needs no Python, Rust or network. See [LICENSES.md](LICENSES.md) for every translation notice and the Literata and Cormorant Garamond OFL.
 
 ## Canon
 
-The panel knows 97 books. A translation carries only the books it actually prints, so the library is per-translation: 66 in the seven classic translations, 80 in KJVA, 6 in APOC, and 11 in GNOS. Book ids are stable across translations (`tob`, `sir`, `1en`), which is what highlights, notes, bookmarks and reading history are keyed on, so switching translations keeps your place and your marks. Books a translation does not carry stay visible in the library with the translation that can open them.
+The panel knows 97 books. A translation carries only the books it actually prints, so the library is per-translation: 66 in the seven classic translations, 73 in DRA and WEB-C, 80 in KJVA, 6 in APOC, and 11 in GNOS. Book ids are stable across translations (`tob`, `sir`, `1en`), which is what highlights, notes, bookmarks and reading history are keyed on, so switching translations keeps your place and your marks. Books a translation does not carry stay visible in the library with the translation that can open them.
 
 ## Gnostic Gospels
 

@@ -51,6 +51,14 @@ The World English Bible is in the public domain. “World English Bible” is a 
 
 Young's Literal Translation (Robert Young, 1898). Public domain.
 
+## Douay–Rheims 1899 American Edition (DRA)
+
+Public domain. Translated from the Latin Vulgate by the English College, Douai. The reader uses eBible.org’s American Edition of 1899, including Esther 1–16 and Daniel 1–14. [Edition and notice](https://ebible.org/engDRA/copyright.htm) · [USFM download](https://ebible.org/Scriptures/engDRA_usfm.zip).
+
+## World English Bible Catholic Edition (WEB-C)
+
+Public domain. “World English Bible” is a trademark of eBible.org. This is the American-English edition with the traditional Catholic book set and order. “Catholic Edition” identifies the canon and makes no claim of ecclesiastical approval. Greek Esther and Greek Daniel include their additions within the books. [Edition and notice](https://ebible.org/eng-web-c/copyright.htm) · [USFM download](https://ebible.org/Scriptures/eng-web-c_usfm.zip).
+
 ## King James Version + Apocrypha (KJVA)
 
 - License: Public Domain (outside the United Kingdom)

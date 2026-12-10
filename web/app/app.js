@@ -201,10 +201,12 @@ async function showPage(route, mine) {
     history.replaceState({ n: depth() }, "", hash);
     view.key = tid + "/" + book + "/" + chapter;
   }
-  Object.assign(route, { tid: tid, book: book, chapter: chapter, verse: verse, end: end });
-
-  const fresh = !M.translationMeta(state.home) || (tid !== state.translation && tid !== state.home && !M.translationMeta(tid).extended && !pageShown);
+  // An explicit link to a complete Bible can set the reading translation,
+  // including an edition with the wider canon. A fallback keeps the home Bible.
+  const fullBibleLink = tid === route.tid && M.hasBook(tr, "gen") && M.hasBook(tr, "rev");
+  const fresh = !M.translationMeta(state.home) || (tid !== state.translation && tid !== state.home && (!M.translationMeta(tid).extended || fullBibleLink) && !pageShown);
   if (fresh) state.home = tid;
+  Object.assign(route, { tid: tid, book: book, chapter: chapter, verse: verse, end: end });
   // Opening again on the chapter last read, the pages turn to where it was left.
   view.resume = !pageShown && !verse && state.last.book === book && state.last.chapter === chapter ? state.last.verse || 0 : 0;
   pageShown = true;
