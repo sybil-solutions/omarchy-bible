@@ -235,7 +235,7 @@ function measure() {
     const block = {
       margin: at ? a - bottoms[at - 1] : 0,
       heading: heading,
-      lead: verse || prose || (poetry && !node.hasAttribute("data-cont")) || node.classList.contains("empty"),
+      lead: verse || ((prose || poetry) && !node.hasAttribute("data-cont")) || node.classList.contains("empty"),
       verse: number_
     };
     if (inVerses && inVerses.length) block.verses = inVerses;

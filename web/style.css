@@ -149,8 +149,8 @@ svg { display: block; flex: none; }
 .chapter.no-nums .foot, .chapter.paragraphs .foot,
 .chapter.no-nums .colophon, .chapter.paragraphs .colophon { margin-inline-start: 0; }
 .chapter.no-head { padding-top: 14px; }
-.prose-p { font-family: var(--scr-font); font-size: calc(var(--fs) * var(--scr-scale)); line-height: var(--scr-lh); color: var(--scr); margin: 0 0 0.25em; text-wrap: pretty; overflow-wrap: break-word; }
-.prose-p.indent { text-indent: 1.35em; }
+.prose-p { font-family: var(--scr-font); font-size: calc(var(--fs) * var(--scr-scale)); line-height: var(--scr-lh); color: var(--scr); margin: 0; text-wrap: pretty; overflow-wrap: break-word; }
+.prose-p.indent { text-indent: 1.5em; }
 .prose-p.stanza, .q-line.stanza { margin-top: 0.85em; }
 .prose-p.after-q, .q-line.after-p { margin-top: 0.85em; }
 .q-line { font-family: var(--scr-font); font-size: calc(var(--fs) * var(--scr-scale)); line-height: var(--scr-lh); color: var(--scr); text-wrap: pretty; overflow-wrap: break-word; }

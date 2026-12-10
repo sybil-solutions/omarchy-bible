@@ -390,11 +390,17 @@ export function drawChapter() {
           (prev && prev.type === "p" && !proseGap ? " indent" : "") +
           (proseGap ? " stanza" : "") +
           (prev && prev.type !== "p" && prev.type !== "heading" ? " after-q" : "");
-        const runs = block.runs.map((run) => {
+        let inner = "";
+        for (let pr = 0; pr < block.runs.length; pr++) {
+          const run = block.runs[pr];
           if (run.lead) verses++;
-          return inlineVerse(run, selected, showNumbers);
-        });
-        html += '<p class="' + cls + '">' + runs.join(" ") + "</p>";
+          const prevRun = pr > 0 ? block.runs[pr - 1] : null;
+          const prevKey = prevRun ? M.verseKey(view.book, view.chapter, prevRun.verse) : "";
+          const prevMarked = !!(prevRun && prevRun.last && (state.bookmarks[prevKey] || state.notes[prevKey]));
+          inner += M.runSeparator(prevRun, run, prevMarked, showNumbers) + inlineVerse(run, selected, showNumbers);
+        }
+        const cont = block.runs.length && !block.runs[0].lead ? ' data-cont=""' : "";
+        html += '<p class="' + cls + '"' + cont + ">" + inner + "</p>";
         prev = block;
         continue;
       }

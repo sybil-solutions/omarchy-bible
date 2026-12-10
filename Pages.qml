@@ -83,7 +83,7 @@ Item {
   readonly property int folioRoom: Style.space(34)
   // A page taller than a book's would be a column, not a page.
   readonly property int pageHeight: Math.max(line * 3, Math.min(height - folioRoom, Math.round(leafWidth * 1.5)))
-  readonly property int openerHeight: Math.round(line * 3.7)
+  readonly property int openerHeight: Math.round(line * (chapterHead !== "" ? 3.7 : 3.3))
   readonly property int numberSize: Math.round(fontSize * 0.72)
   readonly property int labelSize: Math.max(10, Math.round(fontSize * 0.66))
   // The selected verse's wash reaches a little past the text on either side.

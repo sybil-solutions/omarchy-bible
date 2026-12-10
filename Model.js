@@ -1273,6 +1273,21 @@ function hasDistinctProseGaps(blocks) {
   return gapped > 0 && !(gapped === proseAfterProse && flushGapped === proseAfterProse);
 }
 
+// Returns the separator between consecutive prose runs inside a paragraph.
+// Suppresses the space next to an em/en-dash (e.g. BSB Rom 1:1–2 "God—the")
+// unless a bookmark/note mark sits between the runs.
+function runSeparator(prev, next, hasMarks, showNumbers) {
+  if (!prev) return "";
+  if (hasMarks) return " ";
+  var tail = prev.html.replace(/<[^>]*>/g, "");
+  if (/[—–]$/.test(tail)) return "";
+  if (!showNumbers && next) {
+    var head = next.html.replace(/<[^>]*>/g, "");
+    if (/^[—–]/.test(head)) return "";
+  }
+  return " ";
+}
+
 function styledSlice(text, spans, from, to, opts) {
   if (to <= from) return "";
   var cuts = [from, to];
@@ -1501,9 +1516,8 @@ function flowHtml(flow, style) {
       if (prev && prev.type === "heading") pMargin = Math.round(gap * (prev.level === 0 ? 1.2 : 0.6));
       else if (proseGap) pMargin = stanza;
       else if (prev && prev.type !== "p") pMargin = Math.round(gap * 1.1);
-      else if (prev) pMargin = Math.round(gap * 0.25);
       else pMargin = 0;
-      var firstIndent = (prev && prev.type === "p" && !proseGap) ? indent : 0;
+      var firstIndent = (prev && prev.type === "p" && !proseGap) ? Math.round(indent * 1.35) : 0;
       var pCss = firstIndent > 0 ? "text-indent:" + firstIndent + "px;" : "";
       var parts = [], pVerses = [];
       for (var pr = 0; pr < block.runs.length; pr++) {
@@ -1511,14 +1525,17 @@ function flowHtml(flow, style) {
         if (pRun.lead) verseOrder.push(pRun.verse);
         pVerses.push(pRun.verse);
         var num = showNumbers && pRun.lead ? inlineNumber(pRun) : "";
-        parts.push((pr > 0 ? " " : "") + MARK_VERSE + num + body(pRun));
+        var prevRun = pr > 0 ? block.runs[pr - 1] : null;
+        var prevMarked = !!(prevRun && prevRun.last && (bookmarks[prevRun.verse] || notes[prevRun.verse]));
+        var sep = runSeparator(prevRun, pRun, prevMarked, showNumbers);
+        parts.push(sep + MARK_VERSE + num + body(pRun));
       }
       printed.push({
         margin: para(pMargin, pCss, parts.join("")),
         heading: false,
         verse: pVerses.length ? pVerses[0] : 0,
         verses: pVerses,
-        lead: true,
+        lead: block.runs.length === 0 || block.runs[0].lead,
         breakable: true
       });
       prev = block;
@@ -1620,7 +1637,7 @@ function paginate(blocks, counts, line, capacity, firstCapacity) {
   }
   for (var u = 0; u < units.length; u++) {
     var first = units[u][0], last = units[u][1];
-    var breakable = first === last && blocks[first].breakable === true;
+    var breakable = blocks[first].breakable === true && (first === last || (counts[first] || 1) > 2);
     if (page && bottoms[last] - page.top > room) {
       if (breakable) {
         var totalLines = Math.max(1, counts[first] || 1);

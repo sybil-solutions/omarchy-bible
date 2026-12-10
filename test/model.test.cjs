@@ -565,9 +565,9 @@ test("paragraph mode flows prose into indented paragraphs with optional verse nu
   assert.equal(reader.html.split(context.MARK_VERSE).length - 1, 36);
   assert.ok(!reader.html.includes("<sup>"), "no inline verse numbers when verseNumbers is false");
   assert.ok(!reader.html.includes("<img "), "no hung gutter spacers in paragraph mode");
-  // First paragraph has no first-line indent; following prose paragraph is indented.
+  // First paragraph has no first-line indent; following prose paragraph is indented with 0 extra gap.
   assert.match(reader.html, /^<p style="margin:0;line-height:32px;/);
-  assert.match(reader.html, /text-indent:22px;/);
+  assert.match(reader.html, /<p style="margin:0;text-indent:30px;line-height:32px;/);
   // Selected verse is washed inline rather than highlighting the whole paragraph.
   assert.match(reader.html, /<span style="background-color:#222222;">For God so loved the world/);
 
@@ -667,6 +667,33 @@ test("paginate breaks long paragraphs cleanly with widow/orphan guard and verse 
   assert.equal(widowSplit.pages[0].last, 1);
   // Page 1 holds p1 (1 line) + 4 lines of p2; page 2 holds the remaining 2 lines of p2.
   assert.equal(widowSplit.pages[1].bottom - widowSplit.pages[1].top, 64);
+
+  // A short (<=2 line) intro paragraph split mid-verse stays with its continuation
+  // rather than stranding a single line at the bottom of a page (e.g. BSB Rom 1:7).
+  const lead = { margin: 0, heading: false, verse: 1, verses: [1, 2], lead: true, breakable: true };
+  const v7a = { margin: 0, heading: false, verse: 7, verses: [7], lead: true, breakable: true };
+  const v7b = { margin: 0, heading: false, verse: 7, verses: [7], lead: false, breakable: true };
+  const keptTogether = context.paginate([lead, v7a, v7b], [4, 1, 2], 32, 160);
+  assert.equal(keptTogether.pages.length, 2);
+  assert.equal(keptTogether.pages[0].last, 0);
+  assert.equal(keptTogether.pages[1].first, 1);
+  assert.equal(keptTogether.pages[1].last, 2);
+});
+
+test("paragraph mode avoids extra space after em-dash joins and marks mid-verse splits", () => {
+  const bsb = load("bsb");
+  const flow = context.chapterFlow(bsb, "rom", 1, options);
+  const page = context.flowHtml(flow, flowStyle({
+    paragraphs: true, verseNumbers: false, headings: false, chapterHead: ""
+  }));
+  // Rom 1:1 ends with "God—" and Rom 1:2 starts with "the gospel": no asymmetric space.
+  assert.ok(page.html.includes("God—" + context.MARK_VERSE + "the gospel"), "em-dash joins cleanly without space");
+  assert.ok(!page.html.includes("God— " + context.MARK_VERSE), "no space after em-dash");
+  // Rom 1:7 splits into two paragraphs; the continuation carries lead: false.
+  const v7Blocks = page.blocks.filter((b) => b.verses && b.verses[0] === 7);
+  assert.equal(v7Blocks.length, 2);
+  assert.equal(v7Blocks[0].lead, true);
+  assert.equal(v7Blocks[1].lead, false);
 });
 
 test("isReadersMode reflects the four-flag preset", () => {
