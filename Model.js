@@ -165,6 +165,7 @@ var TRANSLATIONS = [
   { id: "urgv", abbrev: "UGV", name: "اردو جیو ورژن", english: "Urdu Geo Version", language: "ur", rtl: true },
   { id: "lut1912", abbrev: "LUT1912", name: "Lutherbibel 1912", english: "Luther Bible 1912", language: "de" },
   { id: "ubg", abbrev: "UBG", name: "Uwspółcześniona Biblia Gdańska", english: "Updated Gdańsk Bible", language: "pl" },
+  { id: "vulg", abbrev: "VULG", name: "Vulgata Clementina", english: "Clementine Vulgate", language: "la" },
   { id: "kjva", abbrev: "KJVA", name: "King James Version + Apocrypha", extended: true },
   { id: "apocrypha", abbrev: "APOC", name: "Apocrypha & Pseudepigrapha", extended: true },
   { id: "gnostic", abbrev: "GNOS", name: "Gnostic Gospels", extended: true }
@@ -185,7 +186,8 @@ var LANGUAGES = [
   { code: "id", name: "Indonesian", native: "Bahasa Indonesia" },
   { code: "ur", name: "Urdu", native: "اردو", rtl: true },
   { code: "de", name: "German", native: "Deutsch" },
-  { code: "pl", name: "Polish", native: "Polski" }
+  { code: "pl", name: "Polish", native: "Polski" },
+  { code: "la", name: "Latin", native: "Latina" }
 ];
 
 function translationLanguage(id) {

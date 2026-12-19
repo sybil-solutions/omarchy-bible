@@ -505,15 +505,23 @@ test("another verse is a different passage, the same for every bar that rolls it
 // ---- Other languages -----------------------------------------------------
 const world = ["cuvs", "hiirv", "rv1909", "svd", "lsg", "bnirv", "blivre", "synod", "ayt", "urgv", "lut1912", "ubg"];
 
-test("the twelve other-language translations are registered with their languages", () => {
+test("the thirteen other-language translations are registered with their languages", () => {
   const codes = plain(context.languages()).map((language) => language.code);
-  assert.deepEqual(codes, ["en", "zh", "hi", "es", "ar", "fr", "bn", "pt", "ru", "id", "ur", "de", "pl"]);
+  assert.deepEqual(codes, ["en", "zh", "hi", "es", "ar", "fr", "bn", "pt", "ru", "id", "ur", "de", "pl", "la"]);
   for (const id of world) {
     const data = load(id);
     assert.ok(context.translationMeta(id), id);
     assert.equal(context.translationLanguage(id), data.language, id);
     assert.equal(context.bookList(data).length, 66, id);
   }
+  const vulg = load("vulg");
+  assert.ok(context.translationMeta("vulg"));
+  assert.equal(context.translationLanguage("vulg"), "la");
+  assert.equal(context.bookList(vulg).length, 73);
+  assert.equal(context.bookList(vulg)[39].id, "tob");
+  assert.equal(context.chapterVerses(vulg, "dan", 13).length, 65);
+  assert.equal(context.chapterVerses(vulg, "bar", 6).length, 72);
+  assert.equal(context.chapterVerses(vulg, "est", 16).length, 24);
   assert.equal(context.translationLanguage("kjv"), "en");
   assert.equal(context.isRtl("svd"), true);
   assert.equal(context.isRtl("urgv"), true);

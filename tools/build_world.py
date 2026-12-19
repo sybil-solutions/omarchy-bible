@@ -4,7 +4,9 @@
 Each translation is the 66-book Bible in the language's own words: the book
 names and short titles come from the USFM headers (\\toc2, \\toc3, \\h), so the
 library, references and search read in that language. The verse text goes
-through the same USFM reader as KJVA.
+through the same USFM reader as KJVA. The Vulgate is the one exception: it
+prints its deuterocanon, with the additions to Esther and Daniel inside those
+books, as the Clementine edition sets them.
 
 Usage:
     tools/fetch_world.sh            # downloads into .sources/world, then runs this
@@ -48,6 +50,18 @@ WORLD = [
      "Public domain", "Lutherbibel (1912). Public domain."),
     ("ubg", "polubg", "UBG", "Uwspółcześniona Biblia Gdańska", "pl", "Polish", "Polski", "ltr",
      "CC BY-ND 4.0", "Uwspółcześniona Biblia Gdańska © 2018 Fundacja Wrota Nadziei. CC BY-ND 4.0: text shared unaltered."),
+    ("vulg", "latVUC", "VULG", "Vulgata Clementina", "la", "Latin", "Latina", "ltr",
+     "Public domain", "Vulgata Clementina (1598). Public domain. Text from eBible.org latVUC."),
+]
+
+# What the Vulgate adds to the 66 books. eBible's latVUC keeps the additions to
+# Esther and Daniel inside those books (Esther 16 chapters, Daniel 14, Baruch 6),
+# so these seven books are the whole of its deuterocanon.
+DEUTERO = [
+    ("tob", "Tobit", "Tob", 14), ("jdt", "Judith", "Jdt", 16),
+    ("wis", "Wisdom of Solomon", "Wis", 19), ("sir", "Ecclesiasticus", "Sir", 51),
+    ("bar", "Baruch", "Bar", 6), ("1ma", "1 Maccabees", "1 Ma", 16),
+    ("2ma", "2 Maccabees", "2 Ma", 15),
 ]
 
 # eBible's simplified CUV leaves a space where a rare character in a name did
@@ -132,7 +146,8 @@ def build(src: Path, row) -> dict:
     root = src / ebible
     books, chapters = [], []
     filled = left = 0
-    for book in CANON:
+    canon = CANON[:39] + DEUTERO + CANON[39:] if tid == "vulg" else CANON
+    for book in canon:
         book_id = book[0]
         text = find_book(root, book_id.upper()).read_text(encoding="utf-8-sig")
         own_name, own_abbr = titles(text, book[1])
@@ -173,7 +188,7 @@ def main() -> int:
         out = out_dir / f"{data['id']}.json"
         out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         verses = sum(len(chapter) for chapter in data["chapters"])
-        odd = [f"{b[0]}={b[3]}" for b in data["books"] if b[3] != canon_counts[b[0]]]
+        odd = [f"{b[0]}={b[3]}" for b in data["books"] if canon_counts.get(b[0], b[3]) != b[3]]
         print(f"{out.name:13} {out.stat().st_size / 1_000_000:5.2f} MB {verses:>6} verses  "
               f"{data['languageName']:<11}{'  chapters differ: ' + ', '.join(odd) if odd else ''}")
         written.append(data)
