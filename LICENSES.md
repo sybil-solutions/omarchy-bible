@@ -121,8 +121,11 @@ From the USFM editions at eBible.org, built by `tools/fetch_world.sh`. Footnotes
 | Urdu | Urdu Geo Version © 2019 | `urdgvu` | CC BY-NC-ND 4.0 (unaltered, not for sale) |
 | German | Lutherbibel 1912 | `deu1912` | Public domain |
 | Polish | Uwspółcześniona Biblia Gdańska © 2018 Fundacja Wrota Nadziei | `polubg` | CC BY-ND 4.0 (unaltered) |
+| Latin | Vulgata Clementina (1598) | `latVUC` | Public domain |
 
 The Indonesian and Urdu editions may not be sold; the Urdu one may not be altered. This plugin is free and prints their words as published, which those licences allow. Check them before any commercial use.
+
+The Vulgate is eBible.org's `latVUC`, the Clementine edition of 1598: 73 books, its deuterocanon in the Latin canon, with the additions to Esther and Daniel kept inside those books (Esther 16 chapters, Daniel 14, Baruch 6). Its footnotes are the Glossa Ordinaria of the Migne edition and are dropped; the edition's square brackets stay in the text.
 
 ## Literata
 
